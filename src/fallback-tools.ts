@@ -580,36 +580,6 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 		}
 	},
 	{
-		"name": "check_dbl",
-		"description": "Check domain reputation against DNS-based Domain Block Lists (Spamhaus DBL, URIBL, SURBL). Returns listing status with decoded return codes.",
-		"inputSchema": {
-			"type": "object",
-			"properties": {
-				"domain": {
-					"type": "string",
-					"minLength": 1,
-					"maxLength": 253,
-					"description": "Domain to check (e.g., example.com)"
-				},
-				"force_refresh": {
-					"description": "Bypass cache and run a fresh check. Useful after DNS changes.",
-					"type": "boolean"
-				},
-				"format": {
-					"description": "Output verbosity. Auto-detected if omitted.",
-					"type": "string",
-					"enum": [
-						"full",
-						"compact"
-					]
-				}
-			},
-			"required": [
-				"domain"
-			]
-		}
-	},
-	{
 		"name": "check_dkim",
 		"description": "Look up DKIM records for a domain. Probes common selectors, validates the signing algorithm used for outgoing email (RSA-1024/2048, Ed25519), and reports key strength. Use to verify that outbound email signatures are cryptographically sound. Part of the scan_domain audit.",
 		"inputSchema": {

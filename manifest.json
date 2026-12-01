@@ -2,7 +2,7 @@
 	"manifest_version": "0.3",
 	"name": "blackveil-dns",
 	"version": "2.9.1",
-	"description": "DNS & email security scanner — 79 tools for SPF, DMARC, DKIM, DNSSEC, SSL, CAA, MTA-STS, and more. Powered by Blackveil Security.",
+	"description": "DNS & email security scanner — 78 tools for SPF, DMARC, DKIM, DNSSEC, SSL, CAA, MTA-STS, and more. Powered by Blackveil Security.",
 	"author": {
 		"name": "BLACKVEIL Security",
 		"url": "https://blackveilsecurity.com"
@@ -69,10 +69,6 @@
 		{
 			"name": "check_dane_https",
 			"description": "Verify DANE certificate pinning for HTTPS connections. Looks up TLSA records at _443._tcp.{domain} (port 443) to confirm the web certificate is pinned in DNS. Distinct from check_dane which covers SMTP at port 25. Part of the scan_domain audit."
-		},
-		{
-			"name": "check_dbl",
-			"description": "Check domain reputation against DNS-based Domain Block Lists (Spamhaus DBL, URIBL, SURBL). Returns listing status with decoded return codes."
 		},
 		{
 			"name": "check_dkim",
