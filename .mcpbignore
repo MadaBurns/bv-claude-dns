@@ -29,12 +29,13 @@ docs/
 *.db
 
 # --- VCS, CI, agent config, metadata ---
-.git/
+.git
 .github/
 .gitignore
 .mcpbignore
 .cursorrules
 .nvmrc
+AGENTS.md
 CLAUDE.md
 GEMINI.md
 MCP.md
@@ -44,3 +45,4 @@ SHA256SUMS.txt
 # --- OS / editor / logs ---
 .DS_Store
 *.log
+*.mcpb

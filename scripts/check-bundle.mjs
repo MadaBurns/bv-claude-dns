@@ -36,28 +36,22 @@ try {
 }
 const entries = listing.split('\n').map((e) => e.trim()).filter(Boolean);
 
-// Forbidden path patterns — these must never ship.
-const FORBIDDEN = [
-	/^\.wrangler\//,
-	/(^|\/)\.wrangler\//,
-	/^\.githooks\//,
-	/^\.dev\.vars/,
-	/(^|\/)\.dev\.vars/,
-	/^docs\//,
-	/\.sqlite$/,
-	/^\.gitleaks\.toml$/,
-	/(^|\/)\.env/,
-	/^src\//,
-	/\.ts$/,
-	/^node_modules\//,
-	/^\.git\//,
-];
+// Only the runtime and public distribution files belong in the archive.
+// Check exact paths so new development files cannot ship by accident.
+const expected = new Set([
+	'manifest.json', 'package.json', 'assets/icon.png', 'dist/server.js',
+	'README.md', 'LICENSE', 'CHANGELOG.md',
+]);
 
-const offenders = entries.filter((e) => FORBIDDEN.some((re) => re.test(e)));
-
-if (offenders.length > 0) {
-	console.error(`[check-bundle] FAIL — ${bundle} contains forbidden paths:`);
-	for (const o of offenders) console.error(`  - ${o}`);
+for (const entry of entries) {
+	if (entry === 'assets/' || entry === 'dist/') continue;
+	if (!expected.delete(entry)) {
+		console.error('[check-bundle] FAIL — unexpected or duplicate archive entry');
+		process.exit(1);
+	}
+}
+if (expected.size) {
+	console.error(`[check-bundle] FAIL — missing files: ${[...expected].join(', ')}`);
 	process.exit(1);
 }
 

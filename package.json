@@ -1,6 +1,6 @@
 {
 	"name": "bv-claude-dns",
-	"version": "2.9.1",
+	"version": "2.10.0",
 	"private": true,
 	"type": "module",
 	"description": "Blackveil DNS Security Scanner — Claude Desktop Extension",
@@ -28,7 +28,8 @@
 		"mcpb:clean": "mcpb clean"
 	},
 	"dependencies": {
-		"@modelcontextprotocol/sdk": "^1.32.3"
+		"@modelcontextprotocol/sdk": "^1.32.3",
+		"zod": "3.25.76"
 	},
 	"devDependencies": {
 		"@anthropic-ai/mcpb": "^2.1.2",
