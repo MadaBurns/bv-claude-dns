@@ -26,20 +26,29 @@ const API_KEY = resolveApiKey();
 const MAX_RESPONSE_BYTES = 2 * 1024 * 1024; // 2 MB
 const REQUEST_TIMEOUT_MS = 30_000; // 30 seconds
 
-let remoteSessionId: string | undefined;
-let remoteInitialized = false;
+const SESSION_ERROR = /^(?:mcp[ -])?(?:session(?:[ -]id)? (?:is |has )?(?:expired|invalid|not found|unknown)|(?:unknown|invalid|expired) (?:mcp[ -])?session(?:[ -]id)?)(?:[.:,;]|$)/i;
+
+interface Reply {
+	sessionRejected?: boolean;
+	result?: unknown;
+	error?: { message?: string };
+	sessionId?: string;
+}
+
+// The promise identifies a session generation, including while it is opening.
+let session: Promise<string | undefined> | undefined;
 
 /** POST a JSON-RPC request to the remote Worker. */
-function remoteCall(method: string, params: Record<string, unknown>): Promise<{ result?: unknown; error?: unknown }> {
+function remoteCall(method: string, params?: Record<string, unknown>, sessionId?: string): Promise<Reply> {
 	return new Promise((resolve, reject) => {
-		const body = JSON.stringify({ jsonrpc: '2.0', id: 1, method, params });
+		const body = JSON.stringify({ jsonrpc: '2.0', id: params ? 1 : undefined, method, params });
 		const headers: Record<string, string> = {
 			'Content-Type': 'application/json',
 			Accept: 'application/json',
 			'User-Agent': USER_AGENT,
 			...authHeaders(API_KEY),
 		};
-		if (remoteSessionId) headers['Mcp-Session-Id'] = remoteSessionId;
+		if (sessionId) headers['Mcp-Session-Id'] = sessionId;
 
 		const req = httpsRequest(MCP_URL, { method: 'POST', headers, timeout: REQUEST_TIMEOUT_MS }, (res) => {
 			let data = '';
@@ -54,11 +63,30 @@ function remoteCall(method: string, params: Record<string, unknown>): Promise<{ 
 				}
 				data += chunk;
 			});
+			res.on('error', reject);
 			res.on('end', () => {
-				const sid = res.headers['mcp-session-id'];
-				if (typeof sid === 'string') remoteSessionId = sid;
-				try { resolve(JSON.parse(data)); }
-				catch { reject(new Error(`Invalid JSON: ${data.slice(0, 200)}`)); }
+				const status = res.statusCode ?? 0;
+				if (status === 404 && sessionId && method.startsWith('tools/')) {
+					resolve({ sessionRejected: true, error: { message: 'Session not found (HTTP 404)' } });
+					return;
+				}
+				if (status !== 400 && (status < 200 || status >= 300)) {
+					reject(new Error(`Remote HTTP ${status}`));
+					return;
+				}
+				if (status !== 400 && !params && !data.trim()) return resolve({});
+				try {
+					const { result, error } = JSON.parse(data);
+					if (sessionId && method.startsWith('tools/') && result === undefined &&
+						typeof error?.message === 'string' && SESSION_ERROR.test(error.message)) {
+						return resolve({ sessionRejected: true, error });
+					}
+					if (status === 400) return reject(new Error('Remote HTTP 400'));
+					const sid = res.headers['mcp-session-id'];
+					resolve({ result, error, sessionId: typeof sid === 'string' ? sid : undefined });
+				} catch {
+					reject(new Error('Invalid JSON response'));
+				}
 			});
 		});
 		req.on('timeout', () => { req.destroy(); reject(new Error('Request timed out')); });
@@ -68,38 +96,40 @@ function remoteCall(method: string, params: Record<string, unknown>): Promise<{ 
 	});
 }
 
-/** Lazily initialize the remote session on first tool call. */
-async function ensureRemoteInit(): Promise<void> {
-	if (remoteInitialized) return;
-	await remoteCall('initialize', {
+async function initialize(): Promise<string | undefined> {
+	const { result, error, sessionId } = await remoteCall('initialize', {
 		protocolVersion: '2025-03-26',
 		capabilities: {},
 		clientInfo: { name: 'bv-claude-dns-proxy', version: PROXY_VERSION },
 	});
-	// Send initialized notification
-	await new Promise<void>((resolve, reject) => {
-		const body = JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' });
-		const headers: Record<string, string> = { 'Content-Type': 'application/json', ...authHeaders(API_KEY) };
-		if (remoteSessionId) headers['Mcp-Session-Id'] = remoteSessionId;
-		const req = httpsRequest(MCP_URL, { method: 'POST', headers, timeout: REQUEST_TIMEOUT_MS }, (res) => {
-			res.resume();
-			res.on('end', () => resolve());
+	if (error || !result || typeof result !== 'object') throw new Error('Remote initialization failed');
+	const notification = await remoteCall('notifications/initialized', undefined, sessionId);
+	if (notification.error) throw new Error('Remote initialization notification failed');
+	return sessionId;
+}
+
+// Only an explicit protocol rejection is safe to replay. A timeout or a
+// tool-level error could follow a job that has already started.
+async function requestTools(method: 'tools/list' | 'tools/call', params: Record<string, unknown>): Promise<Reply> {
+	for (let attempt = 0; ; attempt++) {
+		const current = session ??= initialize();
+		const sid = await current.catch(err => {
+			if (session === current) session = undefined;
+			throw err;
 		});
-		req.on('timeout', () => { req.destroy(); reject(new Error('Request timed out')); });
-		req.on('error', reject);
-		req.write(body);
-		req.end();
-	});
-	remoteInitialized = true;
+		const reply = await remoteCall(method, params, sid);
+		if (!reply.sessionRejected) return reply;
+		// A late rejection must not invalidate another caller's replacement.
+		if (session === current) session = undefined;
+		if (attempt > 0) return reply;
+	}
 }
 
 /** Proxy a tool call to the remote Worker. */
 async function callRemoteTool(name: string, args: Record<string, unknown>) {
-	await ensureRemoteInit();
-	const resp = await remoteCall('tools/call', { name, arguments: args });
+	const resp = await requestTools('tools/call', { name, arguments: args });
 	if (resp.error) {
-		const err = resp.error as { message?: string };
-		return { content: [{ type: 'text' as const, text: err.message ?? 'Remote error' }], isError: true };
+		return { content: [{ type: 'text' as const, text: resp.error.message ?? 'Remote error' }], isError: true };
 	}
 	if (resp.result && typeof resp.result === 'object' && 'content' in resp.result) {
 		return resp.result as { content: Array<{ type: 'text'; text: string }>; isError?: boolean };
@@ -192,8 +222,7 @@ interface RemoteToolDef {
  */
 async function fetchToolCatalog(): Promise<{ tools: RemoteToolDef[]; live: boolean }> {
 	try {
-		await ensureRemoteInit();
-		const resp = await remoteCall('tools/list', {});
+		const resp = await requestTools('tools/list', {});
 		const result = resp.result as { tools?: RemoteToolDef[] } | undefined;
 		if (resp.error || !result?.tools || result.tools.length === 0) {
 			throw new Error('empty or errored tools/list');

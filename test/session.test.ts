@@ -1,0 +1,123 @@
+import { EventEmitter } from 'node:events';
+import { Readable } from 'node:stream';
+import { expect, it, vi } from 'vitest';
+
+const { request, handlers } = vi.hoisted(() => ({
+	request: vi.fn(),
+	handlers: new Map<string, (args: object) => Promise<unknown>>(),
+}));
+
+vi.mock('node:https', () => ({ request }));
+vi.mock('../src/auth.js', () => ({ resolveApiKey: () => '', authHeaders: () => ({}) }));
+vi.mock('@modelcontextprotocol/sdk/server/mcp.js', () => ({
+	McpServer: class {
+		tool(name: string, description: string, shape: object, handler: (args: object) => Promise<unknown>) {
+			handlers.set(name, handler);
+		}
+		async connect() {}
+	},
+}));
+
+type Reply = { status?: number; body?: unknown; sid?: string; delay?: number };
+const success = { result: { content: [{ type: 'text', text: 'started' }] } };
+
+async function fakeServer(call: (sid: string, attempt: number) => Reply,
+	init: (count: number) => Reply = count => ({ sid: String(count), body: { result: {} } })) {
+	vi.resetModules();
+	handlers.clear();
+	const stats = { opens: 0, calls: [] as string[], initHeaders: [] as string[] };
+	request.mockImplementation((_url, { headers }, respond) => {
+		const req = new EventEmitter();
+		const sid = headers['Mcp-Session-Id'];
+		let reply: Reply;
+		return Object.assign(req, {
+			write(data: string) {
+				switch (JSON.parse(data).method) {
+					case 'initialize':
+						stats.initHeaders.push(sid);
+						reply = init(++stats.opens);
+						break;
+					case 'notifications/initialized': reply = { status: 202 }; break;
+					case 'tools/list': reply = { body: { result: { tools: [{ name: 'job' }] } } }; break;
+					case 'tools/call': reply = call(sid, stats.calls.push(sid)); break;
+					default: throw new Error('Unexpected method');
+				}
+			},
+			end() {
+				setTimeout(() => {
+					const res = Readable.from(reply.body === undefined ? [] : [JSON.stringify(reply.body)]);
+					respond(Object.assign(res, { statusCode: reply.status ?? 200, headers: { 'mcp-session-id': reply.sid } }));
+				}, reply.delay ?? 0);
+			},
+		});
+	});
+	await import('../src/server.js');
+	return { stats, run: () => [...handlers.values()][0]({}) };
+}
+
+it('reopens a session forgotten after the first call', async () => {
+	let forgotten = false;
+	const { stats, run } = await fakeServer(sid => {
+		if (forgotten && sid === '1') return { status: 404, body: { error: { message: 'Session not found' } } };
+		forgotten = true;
+		return { body: success };
+	});
+	expect(await run()).toEqual(success.result);
+	expect(await run()).toEqual(success.result);
+	expect(stats.opens).toBe(2);
+	expect(stats.calls).toEqual(['1', '1', '2']);
+	expect(stats.initHeaders).toEqual([undefined, undefined]);
+});
+
+it.each([0, 40])('shares renewal even when a stale rejection arrives %i ms later', async delay => {
+	let started = 0;
+	const { stats, run } = await fakeServer((sid, attempt) => {
+		if (sid === '1') return { status: 404, delay: attempt === 2 ? delay : 0 };
+		started++;
+		return { body: success };
+	});
+	expect(await Promise.all([run(), run()])).toEqual([success.result, success.result]);
+	expect(stats.opens).toBe(2);
+	expect(started).toBe(2);
+});
+
+it('stops after one retry and discards the second rejected session', async () => {
+	const { stats, run } = await fakeServer(sid => sid === '3' ? { body: success }
+		: { body: { error: { code: -32000, message: 'Session expired' } } });
+	expect(await run()).toMatchObject({ isError: true });
+	expect(stats.calls).toEqual(['1', '2']);
+	expect(await run()).toEqual(success.result);
+	expect(stats.calls).toEqual(['1', '2', '3']);
+});
+
+it('ignores a session header on a failed initialize and starts fresh after fallback', async () => {
+	const { stats, run } = await fakeServer(() => ({ body: success }), count => count === 1
+		? { sid: 'bad', body: { error: { message: 'Unavailable' } } }
+		: { sid: 'new', body: { result: {} } });
+	expect(await run()).toEqual(success.result);
+	expect(stats.initHeaders).toEqual([undefined, undefined]);
+	expect(stats.calls).toEqual(['new']);
+});
+
+it.each([401, 403, 429, 500, 503])('never repeats a job after HTTP %i', async status => {
+	const { stats, run } = await fakeServer(() => ({ status, body: success }));
+	await expect(run()).rejects.toThrow(String(status));
+	expect(stats.calls).toEqual(['1']);
+});
+
+it.each([
+	{ error: { code: -32000, message: 'Job session expired' } },
+	{ result: { isError: true, content: [{ type: 'text', text: 'Session expired' }] } },
+])('does not retry tool failures', async body => {
+	const { stats, run } = await fakeServer(() => ({ body }));
+	expect(await run()).toMatchObject({ isError: true });
+	expect(stats.calls).toEqual(['1']);
+});
+
+it('recognizes a session rejection in a bad request response', async () => {
+	const { stats, run } = await fakeServer(sid => sid === '1'
+		? { status: 400, body: { error: { message: 'Invalid session ID' } } }
+		: { body: success });
+	expect(await run()).toEqual(success.result);
+	expect(stats.calls).toEqual(['1', '2']);
+});
