@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/), and this project adheres to [Semantic Versioning](https://semver.org/).
 
-## [2.10.1] - Unreleased
+## [2.10.1] - 2027-01-01
 
 ### Changed
 - Updated the libraries that check tool inputs and build the extension. The same 83 tools accept the same inputs.
