@@ -1,6 +1,6 @@
 # Blackveil DNS Security Scanner
 
-A Claude Desktop Extension (MCP) that brings 78 DNS and email security tools directly into Claude — SPF, DMARC, DKIM, DNSSEC, SSL, CAA, MTA-STS, and more.
+A Claude Desktop Extension (MCP) that brings 83 DNS and email security tools directly into Claude — SPF, DMARC, DKIM, DNSSEC, SSL, CAA, MTA-STS, and more.
 
 ![Blackveil DNS](assets/icon.png)
 
@@ -16,7 +16,7 @@ Download the latest `.mcpb` file from [GitHub Releases](https://github.com/MadaB
 
 ## Tools
 
-The proxy serves the upstream tool catalog **live** at startup, so the exact set always matches the hosted server (currently 78 tools). The table below is a curated highlight — it is not the source of truth.
+The extension loads the tool catalog at startup. If the server is unavailable, it uses the bundled list. The table below highlights a selection of tools.
 
 | Tool | Description |
 |------|-------------|

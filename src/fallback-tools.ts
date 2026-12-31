@@ -4,7 +4,7 @@
 // DO NOT EDIT BY HAND. Used only as a fallback when the upstream is unreachable
 // at startup; the proxy fetches the live catalog at runtime when it can.
 //
-// Generated: 2026-06-24T10:19:24.248Z
+// Generated: 2026-12-31T02:12:37.574Z
 
 export interface FallbackTool {
 	name: string;
@@ -15,7 +15,7 @@ export interface FallbackTool {
 export const FALLBACK_TOOLS: FallbackTool[] = [
 	{
 		"name": "analyze_drift",
-		"description": "Measure whether a domain's DNS security posture improved or regressed by comparing the current state against a prior scan snapshot. Returns a drift classification (improving/stable/regressing/mixed), score delta, and lists of improvements and regressions. Use to answer \"did our security score improve or regress since last time?\" — distinct from compare_baseline which checks compliance against a fixed policy (not improvement over time).",
+		"description": "Measure whether a domain's DNS security posture improved or regressed versus a prior scan snapshot: drift classification (improving/stable/regressing/mixed), score delta, improvements and regressions. Use for \"did our score improve or regress since last time?\"; \"cached\" only reaches 5 minutes; pass saved scan JSON for longer. Not compare_baseline.",
 		"inputSchema": {
 			"type": "object",
 			"properties": {
@@ -26,17 +26,18 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 					"description": "Domain to analyze drift for"
 				},
 				"baseline": {
+					"default": "cached",
+					"description": "scan_domain or ScanScore JSON, or \"cached\" (default): a scan under 5 min old. Not a policy.",
 					"type": "string",
 					"minLength": 1,
-					"maxLength": 50000,
-					"description": "Prior scan reference for drift-over-time analysis: a previous ScanScore JSON STRING, or the literal \"cached\" to reuse the last cached scan. NOT a policy/requirements object — for compliance enforcement against required controls, use compare_baseline instead."
+					"maxLength": 50000
 				},
 				"force_refresh": {
-					"description": "Bypass cache and run a fresh check. Useful after DNS changes.",
+					"description": "Skip cache.",
 					"type": "boolean"
 				},
 				"format": {
-					"description": "Output verbosity. Auto-detected if omitted.",
+					"description": "compact: less text",
 					"type": "string",
 					"enum": [
 						"full",
@@ -47,30 +48,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 			"required": [
 				"domain",
 				"baseline"
-			]
-		}
-	},
-	{
-		"name": "assess_coverage",
-		"description": "Assess Conditional Access coverage gaps for a Microsoft Entra tenant — identifies users and apps not protected by any enforced policy. Requires m365Proxy service binding; returns { unprovisioned: true } when absent. A `representative: true` field in the response marks sample (non-live) data until live Graph reads land.",
-		"inputSchema": {
-			"type": "object",
-			"properties": {
-				"ms_tenant_id": {
-					"type": "string",
-					"minLength": 1,
-					"maxLength": 200,
-					"description": "Microsoft Entra tenant ID (GUID or domain)."
-				}
-			},
-			"required": [
-				"ms_tenant_id"
-			]
+			],
+			"additionalProperties": false
 		}
 	},
 	{
 		"name": "assess_spoofability",
-		"description": "Compute a composite email spoofability risk score (0–100, higher = more spoofable) by combining SPF trust surface, DMARC enforcement, and DKIM coverage. Returns a risk level (minimal→critical), per-control sub-scores, and plain-language summary of how easy it would be to spoof email from the domain. Use when asked how easy it is to spoof email from a domain, or for a composite email spoofing risk score.",
+		"description": "Compute a composite email spoofability risk score (0-100, higher = more spoofable) from SPF trust surface, DMARC enforcement and DKIM coverage. Returns a risk level (minimal to critical), per-control sub-scores and a plain-language summary. Use when asked how easy it is to spoof email from a domain, or for a composite spoofing risk score.",
 		"inputSchema": {
 			"type": "object",
 			"properties": {
@@ -78,14 +62,14 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 					"type": "string",
 					"minLength": 1,
 					"maxLength": 253,
-					"description": "Domain to check (e.g., example.com)"
+					"description": "e.g. example.com"
 				},
 				"force_refresh": {
-					"description": "Bypass cache and run a fresh check. Useful after DNS changes.",
+					"description": "Skip cache.",
 					"type": "boolean"
 				},
 				"format": {
-					"description": "Output verbosity. Auto-detected if omitted.",
+					"description": "compact: less text",
 					"type": "string",
 					"enum": [
 						"full",
@@ -95,12 +79,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 			},
 			"required": [
 				"domain"
-			]
+			],
+			"additionalProperties": false
 		}
 	},
 	{
 		"name": "batch_scan",
-		"description": "Bulk-scan up to 10 domains in parallel. Runs a full security audit on each domain in the list and returns score, letter grade, and finding counts per domain. Use when you want to audit multiple domains at once or do a bulk scan of several domains simultaneously — distinct from compare_domains which does a side-by-side analysis of 2–5 domains.",
+		"description": "Bulk-scan up to 10 domains in parallel with a full security audit each; returns score, NIST-aligned letter grade (A+ to F) and finding counts per domain. Use to audit several domains at once; batch_scan_start runs it as an async job; compare_domains compares 2-5 side by side. scoringModelVersion (policy) is independent of dnsChecksPackageVersion (engine); cite scoringConfigHash with scores.",
 		"inputSchema": {
 			"type": "object",
 			"properties": {
@@ -116,11 +101,11 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 					"description": "Domains to scan (max 10 per request)"
 				},
 				"force_refresh": {
-					"description": "Bypass cache and run fresh scans.",
+					"description": "Skip cache.",
 					"type": "boolean"
 				},
 				"format": {
-					"description": "Output verbosity. Auto-detected if omitted.",
+					"description": "compact: less text",
 					"type": "string",
 					"enum": [
 						"full",
@@ -130,7 +115,103 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 			},
 			"required": [
 				"domains"
-			]
+			],
+			"additionalProperties": false
+		}
+	},
+	{
+		"name": "batch_scan_findings",
+		"description": "Fetch per-domain results of a batch_scan_start job by job_id once status is completed. Owner-scoped; kept until expiresAt (7 days).",
+		"inputSchema": {
+			"type": "object",
+			"properties": {
+				"job_id": {
+					"type": "string",
+					"pattern": "^bs_[a-f0-9]{40}$",
+					"description": "Job ID returned by batch_scan_start."
+				},
+				"format": {
+					"description": "compact: less text",
+					"type": "string",
+					"enum": [
+						"full",
+						"compact"
+					]
+				}
+			},
+			"required": [
+				"job_id"
+			],
+			"additionalProperties": false
+		}
+	},
+	{
+		"name": "batch_scan_start",
+		"description": "Async form of batch_scan (1-10 domains) for clients with short call timeouts. Returns jobId: poll batch_scan_status with it as job_id, then batch_scan_findings (kept 7 days). idempotency_key: any stable string you choose; replaying it with the same domains returns the same job.",
+		"inputSchema": {
+			"type": "object",
+			"properties": {
+				"domains": {
+					"minItems": 1,
+					"maxItems": 10,
+					"type": "array",
+					"items": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 253
+					},
+					"description": "Domains to scan (max 10 per request)"
+				},
+				"force_refresh": {
+					"description": "Skip cache.",
+					"type": "boolean"
+				},
+				"format": {
+					"description": "compact: less text",
+					"type": "string",
+					"enum": [
+						"full",
+						"compact"
+					]
+				},
+				"idempotency_key": {
+					"type": "string",
+					"minLength": 8,
+					"maxLength": 128,
+					"description": "Any stable 8-128 char string; reuse with the same domains returns the same job."
+				}
+			},
+			"required": [
+				"domains",
+				"idempotency_key"
+			],
+			"additionalProperties": false
+		}
+	},
+	{
+		"name": "batch_scan_status",
+		"description": "Poll a batch_scan_start job by job_id: queued, running, completed or failed, plus any error or unscanned domains. Owner-scoped: other callers get not found.",
+		"inputSchema": {
+			"type": "object",
+			"properties": {
+				"job_id": {
+					"type": "string",
+					"pattern": "^bs_[a-f0-9]{40}$",
+					"description": "Job ID returned by batch_scan_start."
+				},
+				"format": {
+					"description": "compact: less text",
+					"type": "string",
+					"enum": [
+						"full",
+						"compact"
+					]
+				}
+			},
+			"required": [
+				"job_id"
+			],
+			"additionalProperties": false
 		}
 	},
 	{
@@ -151,7 +232,7 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 					"description": "Domains to audit (max 50 per batch). Duplicates are merged."
 				},
 				"format": {
-					"description": "Inline output mode. Defaults to \"both\".",
+					"description": "Controls the PDF report: json makes none; markdown and both make one per domain. Default \"both\".",
 					"anyOf": [
 						{
 							"type": "string",
@@ -182,7 +263,7 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 					]
 				},
 				"planner_mode": {
-					"description": "Planner mode for staged discovery fanout. observe emits metrics; enforce applies candidate-backed signal caps.",
+					"description": "Discovery planner: observe emits metrics; enforce applies candidate-backed signal caps.",
 					"type": "string",
 					"enum": [
 						"off",
@@ -211,7 +292,7 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 					}
 				},
 				"discovery_mode": {
-					"description": "Brand-discovery pipeline mode. classic = legacy sweep; tiered = tenant/graph/evidence wrappers first (BlackVeil-internal).",
+					"description": "Discovery pipeline: classic = legacy sweep; tiered = tenant/graph/evidence lookups first.",
 					"type": "string",
 					"enum": [
 						"classic",
@@ -219,26 +300,27 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 					]
 				},
 				"ownership_verified": {
-					"description": "Caller attests that the target domains are owned or authorized for scanning. Required when discovery_mode is \"tiered\" and the caller is not an enterprise/owner/partner principal.",
+					"description": "Attest you own or may scan these domains. Required for \"tiered\" unless enterprise/owner/partner.",
 					"type": "boolean"
 				},
 				"view": {
-					"description": "Output view mode. 'csc_complement' produces a CSC-tuned payload; requires enterprise tier. Default 'standard'.",
+					"description": "Output view: 'standard' (default) or 'registrar_complement' (enterprise tier only).",
 					"type": "string",
 					"enum": [
 						"standard",
-						"csc_complement"
+						"registrar_complement"
 					]
 				}
 			},
 			"required": [
 				"domains"
-			]
+			],
+			"additionalProperties": false
 		}
 	},
 	{
 		"name": "brand_audit_get_report",
-		"description": "Fetch the result JSON for a completed brand audit. With `target` set, returns the per-target CheckResult; without, returns the audit-level aggregate. Returns notReady when polling an in-flight audit. When a rendered PDF sidecar exists and the R2 binding is configured, metadata includes a signed PDF URL; completed targets without a PDF URL include pdfPending so callers can poll again.",
+		"description": "Fetch the result JSON of a completed brand audit: the per-target CheckResult when `target` is set, else the audit-level aggregate; returns notReady while in flight. When a PDF sidecar exists, metadata includes pdfUrl, an authenticated /reports/ download link (same bearer credential). Targets whose PDF is still rendering include pdfPending, so poll again.",
 		"inputSchema": {
 			"type": "object",
 			"properties": {
@@ -253,16 +335,25 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 					"type": "string",
 					"minLength": 1,
 					"maxLength": 253
+				},
+				"format": {
+					"description": "compact: less text",
+					"type": "string",
+					"enum": [
+						"full",
+						"compact"
+					]
 				}
 			},
 			"required": [
 				"auditId"
-			]
+			],
+			"additionalProperties": false
 		}
 	},
 	{
 		"name": "brand_audit_single",
-		"description": "Run a full brand audit on a single target with optional standard/deep discovery depth, brand aliases, and caller-supplied candidate domains. Discovers brand-related domains, looks up registrar + registrant for each candidate, and classifies each into consolidated, real registrar-sprawl shadowIt, authorized vendor dependency, indeterminate, or impersonation relationships. Gated tier-wide by monthly BRAND_AUDIT_QUOTAS (free/agent=0, developer=50, partner=200, enterprise=500, owner=unlimited).",
+		"description": "Run a full brand audit on one target (optional standard/deep depth, brand aliases, candidate domains). Discovers brand-related domains, looks up registrar and registrant, and classifies each as consolidated, shadowIt, authorized vendor, indeterminate or impersonation. Gated by monthly BRAND_AUDIT_QUOTAS (free/agent=0, developer=50, partner=200, enterprise=500, owner=unlimited).",
 		"inputSchema": {
 			"type": "object",
 			"properties": {
@@ -273,11 +364,11 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 					"description": "Target domain to audit (e.g., apple.com)."
 				},
 				"force_refresh": {
-					"description": "Bypass cache and run a fresh check. Useful after DNS changes.",
+					"description": "Skip cache.",
 					"type": "boolean"
 				},
 				"format": {
-					"description": "Inline output mode. Defaults to \"both\".",
+					"description": "Controls the PDF of queued audits. This tool makes no PDF, so it has no effect here.",
 					"anyOf": [
 						{
 							"type": "string",
@@ -308,7 +399,7 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 					]
 				},
 				"planner_mode": {
-					"description": "Planner mode for staged discovery fanout. observe emits metrics; enforce applies candidate-backed signal caps.",
+					"description": "Discovery planner: observe emits metrics; enforce applies candidate-backed signal caps.",
 					"type": "string",
 					"enum": [
 						"off",
@@ -337,15 +428,15 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 					}
 				},
 				"view": {
-					"description": "Output view mode. 'csc_complement' produces a CSC-tuned payload; requires enterprise tier. Default 'standard'.",
+					"description": "Output view: 'standard' (default) or 'registrar_complement' (enterprise tier only).",
 					"type": "string",
 					"enum": [
 						"standard",
-						"csc_complement"
+						"registrar_complement"
 					]
 				},
 				"discovery_mode": {
-					"description": "Brand-discovery pipeline mode. classic = legacy sweep; tiered = tenant/graph/evidence wrappers first (BlackVeil-internal).",
+					"description": "Discovery pipeline: classic = legacy sweep; tiered = tenant/graph/evidence lookups first.",
 					"type": "string",
 					"enum": [
 						"classic",
@@ -353,13 +444,14 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 					]
 				},
 				"ownership_verified": {
-					"description": "Caller attests that the target domain is owned or authorized for scanning. Required when discovery_mode is \"tiered\" and the caller is not an enterprise/owner/partner principal.",
+					"description": "Attest you own or may scan the target. Required for \"tiered\" unless enterprise/owner/partner.",
 					"type": "boolean"
 				}
 			},
 			"required": [
 				"domain"
-			]
+			],
+			"additionalProperties": false
 		}
 	},
 	{
@@ -373,16 +465,25 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 					"minLength": 1,
 					"maxLength": 64,
 					"description": "Audit ID returned by brand_audit_batch_start."
+				},
+				"format": {
+					"description": "compact: less text",
+					"type": "string",
+					"enum": [
+						"full",
+						"compact"
+					]
 				}
 			},
 			"required": [
 				"auditId"
-			]
+			],
+			"additionalProperties": false
 		}
 	},
 	{
 		"name": "check_agent_discovery",
-		"description": "Assess the security posture of IETF BANDAID agent-discovery records (draft-mozleywilliams-dnsop-dnsaid). Detects SVCB agent records under _agents/_index._{protocol}._agents, reports whether the discovery zone is DNSSEC-anchored (unsigned = spoofable agent endpoints), evaluates DANE/TLSA binding trust (RFC 6698 §10.1), and checks capability-document integrity (cap / cap-sha256). Read-only; uses Private-Use SVCB param code points pending IANA assignment.",
+		"description": "Assess IETF BANDAID agent-discovery DNS records: finds SVCB agent records under _agents, reports whether the discovery zone is DNSSEC-anchored (unsigned means spoofable endpoints), evaluates DANE/TLSA binding trust and checks capability-document integrity (cap / cap-sha256). Read-only; uses Private-Use SVCB param code points pending IANA assignment.",
 		"inputSchema": {
 			"type": "object",
 			"properties": {
@@ -390,10 +491,10 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 					"type": "string",
 					"minLength": 1,
 					"maxLength": 253,
-					"description": "Domain to check for published agent-discovery records (e.g., example.com)."
+					"description": "e.g. example.com"
 				},
 				"protocol": {
-					"description": "Scope discovery to a single agent protocol index (_index._{protocol}._agents). Omit to sweep the zone.",
+					"description": "Limit to one agent protocol (a2a, mcp or https). Omit to sweep all.",
 					"type": "string",
 					"enum": [
 						"a2a",
@@ -408,15 +509,15 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 					"maxLength": 63
 				},
 				"verify_cap": {
-					"description": "Fetch each declared capability document (cap=) over HTTPS via safeFetch and verify it against the cap-sha256 integrity pin. Default false (declaration/existence check only).",
+					"description": "Fetch each cap= capability document over HTTPS and check its cap-sha256 pin. Default false.",
 					"type": "boolean"
 				},
 				"force_refresh": {
-					"description": "Bypass cache and run a fresh check. Useful after DNS changes.",
+					"description": "Skip cache.",
 					"type": "boolean"
 				},
 				"format": {
-					"description": "Output verbosity. Auto-detected if omitted.",
+					"description": "compact: less text",
 					"type": "string",
 					"enum": [
 						"full",
@@ -426,12 +527,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 			},
 			"required": [
 				"domain"
-			]
+			],
+			"additionalProperties": false
 		}
 	},
 	{
 		"name": "check_authoritative_dns_infra",
-		"description": "Check authoritative DNS infrastructure posture for a hostname. Uses BV_INFRA_PROBE when available for raw DNS, routing, RPKI, and vantage-point evidence.",
+		"description": "Measure a hostname's authoritative DNS posture by querying its nameservers directly over TCP/53 from one vantage: reachability, AA flag, recursion exposure, SOA serial consistency, DNSKEY/RRSIG presence (not validation), IPv4/IPv6 parity. Authenticated callers also get a zone-transfer refusal test (no zone data retrieved) and CHAOS disclosure. UDP, BGP, RPKI, anycast not measured.",
 		"inputSchema": {
 			"type": "object",
 			"properties": {
@@ -439,14 +541,14 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 					"type": "string",
 					"minLength": 1,
 					"maxLength": 253,
-					"description": "Domain to check (e.g., example.com)"
+					"description": "e.g. example.com"
 				},
 				"force_refresh": {
-					"description": "Bypass cache and run a fresh check. Useful after DNS changes.",
+					"description": "Skip cache.",
 					"type": "boolean"
 				},
 				"format": {
-					"description": "Output verbosity. Auto-detected if omitted.",
+					"description": "compact: less text",
 					"type": "string",
 					"enum": [
 						"full",
@@ -456,12 +558,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 			},
 			"required": [
 				"domain"
-			]
+			],
+			"additionalProperties": false
 		}
 	},
 	{
 		"name": "check_bimi",
-		"description": "Check the BIMI brand-logo record at default._bimi.<domain>. Validates the logo URL (l=) and VMC certificate evidence (a=), and verifies the DMARC enforcement prerequisite (p=quarantine/reject) that mail clients require before displaying a BIMI logo. Returns findings for a missing/malformed record or unmet prerequisites. Use to assess brand-indicator readiness in inboxes. Part of the scan_domain audit.",
+		"description": "Check the BIMI record at default._bimi.<domain>: validates the logo URL (l=), the presence of mark-certificate authority evidence (a=; a bare URL, so VMC vs CMC is not determined), and the DMARC enforcement prerequisite (p=quarantine/reject) mail clients require. Use to assess brand-logo readiness in inboxes. Part of scan_domain.",
 		"inputSchema": {
 			"type": "object",
 			"properties": {
@@ -469,14 +572,14 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 					"type": "string",
 					"minLength": 1,
 					"maxLength": 253,
-					"description": "Domain to check (e.g., example.com)"
+					"description": "e.g. example.com"
 				},
 				"force_refresh": {
-					"description": "Bypass cache and run a fresh check. Useful after DNS changes.",
+					"description": "Skip cache.",
 					"type": "boolean"
 				},
 				"format": {
-					"description": "Output verbosity. Auto-detected if omitted.",
+					"description": "compact: less text",
 					"type": "string",
 					"enum": [
 						"full",
@@ -486,12 +589,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 			},
 			"required": [
 				"domain"
-			]
+			],
+			"additionalProperties": false
 		}
 	},
 	{
 		"name": "check_caa",
-		"description": "Look up CAA records for a domain. Shows which Certificate Authorities are authorized to issue certificates. Part of the scan_domain audit.",
+		"description": "Look up CAA records for a domain. Shows which Certificate Authorities are authorized to issue certificates. Part of scan_domain.",
 		"inputSchema": {
 			"type": "object",
 			"properties": {
@@ -499,14 +603,14 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 					"type": "string",
 					"minLength": 1,
 					"maxLength": 253,
-					"description": "Domain to check (e.g., example.com)"
+					"description": "e.g. example.com"
 				},
 				"force_refresh": {
-					"description": "Bypass cache and run a fresh check. Useful after DNS changes.",
+					"description": "Skip cache.",
 					"type": "boolean"
 				},
 				"format": {
-					"description": "Output verbosity. Auto-detected if omitted.",
+					"description": "compact: less text",
 					"type": "string",
 					"enum": [
 						"full",
@@ -516,12 +620,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 			},
 			"required": [
 				"domain"
-			]
+			],
+			"additionalProperties": false
 		}
 	},
 	{
 		"name": "check_dane",
-		"description": "Check DANE/TLSA certificate pinning for SMTP at port 25. Resolves the domain's MX hosts and looks up TLSA records at _25._tcp.<mx-host>, verifying whether SMTP mail-server certificates are bound in DNS (DNSSEC-backed protection against CA misissuance and MITM on inbound mail). Use when asked if SMTP connections are protected by DANE/TLSA pinning. For HTTPS DANE at port 443, use check_dane_https instead. Part of the scan_domain audit.",
+		"description": "Check DANE/TLSA pinning for SMTP: looks up TLSA records at _25._tcp.<mx-host> for each MX and validates their fields and DNSSEC backing. Records are reported present but UNVERIFIED: there is no port-25 certificate probe, so a pin is never compared to the certificate actually served. Use for SMTP DANE; use check_dane_https for port 443. Part of scan_domain.",
 		"inputSchema": {
 			"type": "object",
 			"properties": {
@@ -529,14 +634,14 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 					"type": "string",
 					"minLength": 1,
 					"maxLength": 253,
-					"description": "Domain to check (e.g., example.com)"
+					"description": "e.g. example.com"
 				},
 				"force_refresh": {
-					"description": "Bypass cache and run a fresh check. Useful after DNS changes.",
+					"description": "Skip cache.",
 					"type": "boolean"
 				},
 				"format": {
-					"description": "Output verbosity. Auto-detected if omitted.",
+					"description": "compact: less text",
 					"type": "string",
 					"enum": [
 						"full",
@@ -546,12 +651,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 			},
 			"required": [
 				"domain"
-			]
+			],
+			"additionalProperties": false
 		}
 	},
 	{
 		"name": "check_dane_https",
-		"description": "Verify DANE certificate pinning for HTTPS connections. Looks up TLSA records at _443._tcp.{domain} (port 443) to confirm the web certificate is pinned in DNS. Distinct from check_dane which covers SMTP at port 25. Part of the scan_domain audit.",
+		"description": "Verify DANE/TLSA pinning for HTTPS (port 443): looks up TLSA records at _443._tcp.<domain> and validates fields and DNSSEC backing. Reported present but UNVERIFIED in every deployment: comparison with the served certificate is withdrawn (the probe cannot observe the origin certificate), so a stale pin is NOT detected. Use check_dane for SMTP. Part of scan_domain.",
 		"inputSchema": {
 			"type": "object",
 			"properties": {
@@ -559,14 +665,14 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 					"type": "string",
 					"minLength": 1,
 					"maxLength": 253,
-					"description": "Domain to check (e.g., example.com)"
+					"description": "e.g. example.com"
 				},
 				"force_refresh": {
-					"description": "Bypass cache and run a fresh check. Useful after DNS changes.",
+					"description": "Skip cache.",
 					"type": "boolean"
 				},
 				"format": {
-					"description": "Output verbosity. Auto-detected if omitted.",
+					"description": "compact: less text",
 					"type": "string",
 					"enum": [
 						"full",
@@ -576,12 +682,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 			},
 			"required": [
 				"domain"
-			]
+			],
+			"additionalProperties": false
 		}
 	},
 	{
 		"name": "check_dkim",
-		"description": "Look up DKIM records for a domain. Probes common selectors, validates the signing algorithm used for outgoing email (RSA-1024/2048, Ed25519), and reports key strength. Use to verify that outbound email signatures are cryptographically sound. Part of the scan_domain audit.",
+		"description": "Look up DKIM records for a domain. Probes common selectors, validates the signing algorithm used for outgoing email (RSA-1024/2048, Ed25519), and reports key strength. Use to verify that outbound email signatures are cryptographically sound. Part of scan_domain.",
 		"inputSchema": {
 			"type": "object",
 			"properties": {
@@ -589,7 +696,7 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 					"type": "string",
 					"minLength": 1,
 					"maxLength": 253,
-					"description": "Domain to check (e.g., example.com)"
+					"description": "e.g. example.com"
 				},
 				"selector": {
 					"description": "DKIM selector. Omit to probe common ones.",
@@ -598,11 +705,11 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 					"pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?$"
 				},
 				"force_refresh": {
-					"description": "Bypass cache and run a fresh check. Useful after DNS changes.",
+					"description": "Skip cache.",
 					"type": "boolean"
 				},
 				"format": {
-					"description": "Output verbosity. Auto-detected if omitted.",
+					"description": "compact: less text",
 					"type": "string",
 					"enum": [
 						"full",
@@ -612,12 +719,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 			},
 			"required": [
 				"domain"
-			]
+			],
+			"additionalProperties": false
 		}
 	},
 	{
 		"name": "check_dmarc",
-		"description": "Look up and validate the DMARC record for a domain. Shows the enforcement level (none/quarantine/reject), alignment mode (strict/relaxed), and aggregate/forensic reporting destinations. Use to determine a domain's DMARC enforcement level, whether it sends aggregate reports, or if it is protected against email impersonation — distinct from check_shadow_domains (which checks TLD variants) and assess_spoofability (composite score). Part of the scan_domain audit.",
+		"description": "Look up and validate a domain's DMARC record: enforcement level (none/quarantine/reject), alignment mode, and aggregate/forensic reporting destinations. Use to find a domain's DMARC enforcement, whether it sends aggregate reports, or whether it is protected against email impersonation; not check_shadow_domains (TLD variants) or assess_spoofability (composite score). Part of scan_domain.",
 		"inputSchema": {
 			"type": "object",
 			"properties": {
@@ -625,14 +733,14 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 					"type": "string",
 					"minLength": 1,
 					"maxLength": 253,
-					"description": "Domain to check (e.g., example.com)"
+					"description": "e.g. example.com"
 				},
 				"force_refresh": {
-					"description": "Bypass cache and run a fresh check. Useful after DNS changes.",
+					"description": "Skip cache.",
 					"type": "boolean"
 				},
 				"format": {
-					"description": "Output verbosity. Auto-detected if omitted.",
+					"description": "compact: less text",
 					"type": "string",
 					"enum": [
 						"full",
@@ -642,12 +750,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 			},
 			"required": [
 				"domain"
-			]
+			],
+			"additionalProperties": false
 		}
 	},
 	{
 		"name": "check_dnskey_strength",
-		"description": "Audit the cryptographic strength of DNSKEY signing algorithms used for DNSSEC. Reports which algorithm is used for DNSSEC signing keys (RSA/SHA-1, RSA/SHA-256, ECDSA P-256, Ed25519, etc.), flags deprecated algorithms (RSA/SHA-1, DSA), independent of whether the DNSSEC chain validates. Use when asked what algorithm is used for DNSSEC signing keys, or if deprecated DNSKEY algorithms are in use. Part of the scan_domain audit.",
+		"description": "Audit DNSKEY signing algorithms used for DNSSEC: reports the algorithm in use (RSA/SHA-1, RSA/SHA-256, ECDSA P-256, Ed25519, etc.) and flags deprecated ones (RSA/SHA-1, DSA), independent of whether the chain validates. Use when asked which algorithm signs DNSSEC keys or if deprecated DNSKEY algorithms are in use. Part of scan_domain.",
 		"inputSchema": {
 			"type": "object",
 			"properties": {
@@ -655,14 +764,14 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 					"type": "string",
 					"minLength": 1,
 					"maxLength": 253,
-					"description": "Domain to check (e.g., example.com)"
+					"description": "e.g. example.com"
 				},
 				"force_refresh": {
-					"description": "Bypass cache and run a fresh check. Useful after DNS changes.",
+					"description": "Skip cache.",
 					"type": "boolean"
 				},
 				"format": {
-					"description": "Output verbosity. Auto-detected if omitted.",
+					"description": "compact: less text",
 					"type": "string",
 					"enum": [
 						"full",
@@ -672,12 +781,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 			},
 			"required": [
 				"domain"
-			]
+			],
+			"additionalProperties": false
 		}
 	},
 	{
 		"name": "check_dnssec",
-		"description": "Check DNSSEC status for a domain. Verifies whether DNS is tamper-proof and protected against cache poisoning and DNS spoofing attacks by validating DNSKEY and DS records. Reports whether DNSSEC is enabled and validating. Part of the scan_domain audit.",
+		"description": "Check DNSSEC status for a domain. Verifies whether DNS is tamper-proof and protected against cache poisoning and DNS spoofing attacks by validating DNSKEY and DS records. Reports whether DNSSEC is enabled and validating. Part of scan_domain.",
 		"inputSchema": {
 			"type": "object",
 			"properties": {
@@ -685,14 +795,14 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 					"type": "string",
 					"minLength": 1,
 					"maxLength": 253,
-					"description": "Domain to check (e.g., example.com)"
+					"description": "e.g. example.com"
 				},
 				"force_refresh": {
-					"description": "Bypass cache and run a fresh check. Useful after DNS changes.",
+					"description": "Skip cache.",
 					"type": "boolean"
 				},
 				"format": {
-					"description": "Output verbosity. Auto-detected if omitted.",
+					"description": "compact: less text",
 					"type": "string",
 					"enum": [
 						"full",
@@ -702,7 +812,8 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 			},
 			"required": [
 				"domain"
-			]
+			],
+			"additionalProperties": false
 		}
 	},
 	{
@@ -715,14 +826,14 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 					"type": "string",
 					"minLength": 1,
 					"maxLength": 253,
-					"description": "Domain to check (e.g., example.com)"
+					"description": "e.g. example.com"
 				},
 				"force_refresh": {
-					"description": "Bypass cache and run a fresh check. Useful after DNS changes.",
+					"description": "Skip cache.",
 					"type": "boolean"
 				},
 				"format": {
-					"description": "Output verbosity. Auto-detected if omitted.",
+					"description": "compact: less text",
 					"type": "string",
 					"enum": [
 						"full",
@@ -732,7 +843,8 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 			},
 			"required": [
 				"domain"
-			]
+			],
+			"additionalProperties": false
 		}
 	},
 	{
@@ -745,7 +857,7 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 					"type": "string",
 					"minLength": 1,
 					"maxLength": 253,
-					"description": "Domain to check (e.g., example.com)"
+					"description": "e.g. example.com"
 				},
 				"rounds": {
 					"description": "Number of query rounds (3-5, default 3).",
@@ -754,11 +866,11 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 					"maximum": 5
 				},
 				"force_refresh": {
-					"description": "Bypass cache and run a fresh check. Useful after DNS changes.",
+					"description": "Skip cache.",
 					"type": "boolean"
 				},
 				"format": {
-					"description": "Output verbosity. Auto-detected if omitted.",
+					"description": "compact: less text",
 					"type": "string",
 					"enum": [
 						"full",
@@ -768,12 +880,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 			},
 			"required": [
 				"domain"
-			]
+			],
+			"additionalProperties": false
 		}
 	},
 	{
 		"name": "check_http_security",
-		"description": "Audit a domain's browser-facing HTTP security headers over HTTPS. Inspects Content-Security-Policy (flagging unsafe-inline/unsafe-eval/wildcards), X-Frame-Options, X-Content-Type-Options, Referrer-Policy, Permissions-Policy, and the cross-origin isolation headers (COOP/COEP/CORP), and detects CDN/WAF interception. Returns per-header findings for missing or weak protections against XSS, clickjacking, and cross-origin attacks. Part of the scan_domain audit.",
+		"description": "Audit browser-facing HTTP security headers over HTTPS: Content-Security-Policy (unsafe-inline/unsafe-eval/wildcards), X-Frame-Options, X-Content-Type-Options, Referrer-Policy, Permissions-Policy and COOP/COEP/CORP; also detects CDN/WAF interception. Returns per-header findings for missing or weak protection against XSS, clickjacking and cross-origin attacks. Part of scan_domain.",
 		"inputSchema": {
 			"type": "object",
 			"properties": {
@@ -781,14 +894,14 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 					"type": "string",
 					"minLength": 1,
 					"maxLength": 253,
-					"description": "Domain to check (e.g., example.com)"
+					"description": "e.g. example.com"
 				},
 				"force_refresh": {
-					"description": "Bypass cache and run a fresh check. Useful after DNS changes.",
+					"description": "Skip cache.",
 					"type": "boolean"
 				},
 				"format": {
-					"description": "Output verbosity. Auto-detected if omitted.",
+					"description": "compact: less text",
 					"type": "string",
 					"enum": [
 						"full",
@@ -798,12 +911,44 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 			},
 			"required": [
 				"domain"
-			]
+			],
+			"additionalProperties": false
+		}
+	},
+	{
+		"name": "check_llms_txt",
+		"description": "Inspect a domain's /llms.txt and /llms-full.txt for links and install commands an AI agent could inherit. Sweeps external link hosts for dangling CNAMEs and deprovisioned-service fingerprints (evidence, not proof it is claimable) and checks npm/PyPI install package names for unregistered names and OSV malicious-package advisories. Detection only, not scored; notAssessed lists unmeasured items.",
+		"inputSchema": {
+			"type": "object",
+			"properties": {
+				"domain": {
+					"type": "string",
+					"minLength": 1,
+					"maxLength": 253,
+					"description": "e.g. example.com"
+				},
+				"force_refresh": {
+					"description": "Skip cache.",
+					"type": "boolean"
+				},
+				"format": {
+					"description": "compact: less text",
+					"type": "string",
+					"enum": [
+						"full",
+						"compact"
+					]
+				}
+			},
+			"required": [
+				"domain"
+			],
+			"additionalProperties": false
 		}
 	},
 	{
 		"name": "check_lookalikes",
-		"description": "Detect active typosquat and lookalike/homoglyph domains that impersonate your brand and could be used in phishing. Identifies character-substitution and visual-confusion domains registered by attackers. Distinct from check_shadow_domains (TLD variants with auth gaps) and discover_brand_domains (legitimate brand portfolio).",
+		"description": "Find active typosquat, lookalike and homoglyph domains that could be used for phishing against your brand. Check DNS and mail activity and assess ownership. Similarity alone does not establish impersonation. Distinct from check_shadow_domains (TLD variants with auth gaps) and discover_brand_domains (legitimate brand portfolio).",
 		"inputSchema": {
 			"type": "object",
 			"properties": {
@@ -811,14 +956,14 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 					"type": "string",
 					"minLength": 1,
 					"maxLength": 253,
-					"description": "Domain to check (e.g., example.com)"
+					"description": "e.g. example.com"
 				},
 				"force_refresh": {
-					"description": "Bypass cache and run a fresh check. Useful after DNS changes.",
+					"description": "Skip cache.",
 					"type": "boolean"
 				},
 				"format": {
-					"description": "Output verbosity. Auto-detected if omitted.",
+					"description": "compact: less text",
 					"type": "string",
 					"enum": [
 						"full",
@@ -828,12 +973,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 			},
 			"required": [
 				"domain"
-			]
+			],
+			"additionalProperties": false
 		}
 	},
 	{
 		"name": "check_mta_sts",
-		"description": "Check whether a domain enforces SMTP TLS for inbound mail via MTA-STS, protecting against downgrade attacks. Queries _mta-sts.<domain> and fetches the policy file, reports mode (enforce/testing/none) and MX coverage. Use to verify whether inbound SMTP is protected against TLS downgrade or MITM — distinct from check_dane which uses TLSA pinning. Part of the scan_domain audit.",
+		"description": "Check whether a domain enforces SMTP TLS for inbound mail via MTA-STS, protecting against downgrade attacks. Queries _mta-sts.<domain> and fetches the policy file, reports mode (enforce/testing/none) and MX coverage. Use to verify whether inbound SMTP is protected against TLS downgrade or MITM — distinct from check_dane which uses TLSA pinning. Part of scan_domain.",
 		"inputSchema": {
 			"type": "object",
 			"properties": {
@@ -841,14 +987,14 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 					"type": "string",
 					"minLength": 1,
 					"maxLength": 253,
-					"description": "Domain to check (e.g., example.com)"
+					"description": "e.g. example.com"
 				},
 				"force_refresh": {
-					"description": "Bypass cache and run a fresh check. Useful after DNS changes.",
+					"description": "Skip cache.",
 					"type": "boolean"
 				},
 				"format": {
-					"description": "Output verbosity. Auto-detected if omitted.",
+					"description": "compact: less text",
 					"type": "string",
 					"enum": [
 						"full",
@@ -858,12 +1004,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 			},
 			"required": [
 				"domain"
-			]
+			],
+			"additionalProperties": false
 		}
 	},
 	{
 		"name": "check_mx",
-		"description": "Look up MX records for a domain. Identifies which mail servers receive inbound email for the domain and which email hosting provider is used (Google Workspace, Microsoft 365, Proofpoint, etc.). Use when asked which email provider hosts inbound mail for a domain, or to see MX record configuration. Part of the scan_domain audit.",
+		"description": "Look up MX records for a domain. Identifies which mail servers receive inbound email for the domain and which email hosting provider is used (Google Workspace, Microsoft 365, Proofpoint, etc.). Use when asked which email provider hosts inbound mail for a domain, or to see MX record configuration. Part of scan_domain.",
 		"inputSchema": {
 			"type": "object",
 			"properties": {
@@ -871,14 +1018,14 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 					"type": "string",
 					"minLength": 1,
 					"maxLength": 253,
-					"description": "Domain to check (e.g., example.com)"
+					"description": "e.g. example.com"
 				},
 				"force_refresh": {
-					"description": "Bypass cache and run a fresh check. Useful after DNS changes.",
+					"description": "Skip cache.",
 					"type": "boolean"
 				},
 				"format": {
-					"description": "Output verbosity. Auto-detected if omitted.",
+					"description": "compact: less text",
 					"type": "string",
 					"enum": [
 						"full",
@@ -888,12 +1035,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 			},
 			"required": [
 				"domain"
-			]
+			],
+			"additionalProperties": false
 		}
 	},
 	{
 		"name": "check_mx_reputation",
-		"description": "Check whether the mail server (MX) IP addresses are listed on spam blocklists (Spamhaus, Barracuda, SORBS, and other RBLs). Also verifies reverse DNS for MX hosts. Use when you want to know if your mail server IP is blacklisted, or if your MX is on any blocklist — distinct from check_rbl which checks a specific IP directly.",
+		"description": "Check whether a domain's mail server (MX) IPs are on spam blocklists: for up to 3 MX hosts, queries SpamCop and Barracuda (not Spamhaus ZEN) and verifies reverse DNS (PTR/FCrDNS) per host. Use to ask if your mail server IP is blacklisted. check_rbl takes the same domain and queries more RBLs (6), without PTR.",
 		"inputSchema": {
 			"type": "object",
 			"properties": {
@@ -901,14 +1049,14 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 					"type": "string",
 					"minLength": 1,
 					"maxLength": 253,
-					"description": "Domain to check (e.g., example.com)"
+					"description": "e.g. example.com"
 				},
 				"force_refresh": {
-					"description": "Bypass cache and run a fresh check. Useful after DNS changes.",
+					"description": "Skip cache.",
 					"type": "boolean"
 				},
 				"format": {
-					"description": "Output verbosity. Auto-detected if omitted.",
+					"description": "compact: less text",
 					"type": "string",
 					"enum": [
 						"full",
@@ -918,12 +1066,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 			},
 			"required": [
 				"domain"
-			]
+			],
+			"additionalProperties": false
 		}
 	},
 	{
 		"name": "check_ns",
-		"description": "Look up NS (nameserver) records for a domain. Identifies the DNS nameserver provider (Cloudflare, Route53, NS1, etc.) and shows delegation and redundancy. Use to find out which authoritative nameserver or DNS hosting service is used for a domain. Part of the scan_domain audit.",
+		"description": "Audit a domain’s nameserver delegation and redundancy. Identifies the DNS hosting provider and, when the infrastructure probe is available, directly compares parent and child NS sets, verifies authoritative AA responses, and checks required glue addresses. Use to detect stale registrar delegations, lame nameservers, and intermittent resolution risk. Part of scan_domain.",
 		"inputSchema": {
 			"type": "object",
 			"properties": {
@@ -931,14 +1080,14 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 					"type": "string",
 					"minLength": 1,
 					"maxLength": 253,
-					"description": "Domain to check (e.g., example.com)"
+					"description": "e.g. example.com"
 				},
 				"force_refresh": {
-					"description": "Bypass cache and run a fresh check. Useful after DNS changes.",
+					"description": "Skip cache.",
 					"type": "boolean"
 				},
 				"format": {
-					"description": "Output verbosity. Auto-detected if omitted.",
+					"description": "compact: less text",
 					"type": "string",
 					"enum": [
 						"full",
@@ -948,12 +1097,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 			},
 			"required": [
 				"domain"
-			]
+			],
+			"additionalProperties": false
 		}
 	},
 	{
 		"name": "check_nsec_walkability",
-		"description": "Assess zone walkability risk by analyzing NSEC3PARAM configuration. Detects plain NSEC zones, weak NSEC3 parameters, and opt-out flags.",
+		"description": "Assess zone walkability risk by analyzing NSEC3PARAM configuration. Detects plain NSEC zones, weak NSEC3 parameters, and opt-out flags. Use to ask if zone names can be enumerated; other DNSSEC tools cover status, chain and keys.",
 		"inputSchema": {
 			"type": "object",
 			"properties": {
@@ -961,14 +1111,14 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 					"type": "string",
 					"minLength": 1,
 					"maxLength": 253,
-					"description": "Domain to check (e.g., example.com)"
+					"description": "e.g. example.com"
 				},
 				"force_refresh": {
-					"description": "Bypass cache and run a fresh check. Useful after DNS changes.",
+					"description": "Skip cache.",
 					"type": "boolean"
 				},
 				"format": {
-					"description": "Output verbosity. Auto-detected if omitted.",
+					"description": "compact: less text",
 					"type": "string",
 					"enum": [
 						"full",
@@ -978,12 +1128,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 			},
 			"required": [
 				"domain"
-			]
+			],
+			"additionalProperties": false
 		}
 	},
 	{
 		"name": "check_ptr",
-		"description": "Verify forward-confirmed reverse DNS (PTR/FCrDNS) for mail servers. Part of the scan_domain audit.",
+		"description": "Verify forward-confirmed reverse DNS (PTR/FCrDNS) for mail servers. Part of scan_domain.",
 		"inputSchema": {
 			"type": "object",
 			"properties": {
@@ -991,14 +1142,14 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 					"type": "string",
 					"minLength": 1,
 					"maxLength": 253,
-					"description": "Domain to check (e.g., example.com)"
+					"description": "e.g. example.com"
 				},
 				"force_refresh": {
-					"description": "Bypass cache and run a fresh check. Useful after DNS changes.",
+					"description": "Skip cache.",
 					"type": "boolean"
 				},
 				"format": {
-					"description": "Output verbosity. Auto-detected if omitted.",
+					"description": "compact: less text",
 					"type": "string",
 					"enum": [
 						"full",
@@ -1008,12 +1159,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 			},
 			"required": [
 				"domain"
-			]
+			],
+			"additionalProperties": false
 		}
 	},
 	{
 		"name": "check_rbl",
-		"description": "Check MX server IP reputation against 7 DNS-based Real-time Blocklists (SpamCop, UCEProtect, Mailspike, Barracuda, PSBL, SORBS). Resolves MX hosts to IPs first.",
+		"description": "Check a domain's mail server IP against 6 DNS blocklists (SpamCop, UCEProtect L1/L2, Mailspike, Barracuda, PSBL): takes a domain, resolves its MX hosts (else A records) to IPv4s. More lists than check_mx_reputation, which adds rDNS checks.",
 		"inputSchema": {
 			"type": "object",
 			"properties": {
@@ -1021,14 +1173,14 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 					"type": "string",
 					"minLength": 1,
 					"maxLength": 253,
-					"description": "Domain to check (e.g., example.com)"
+					"description": "e.g. example.com"
 				},
 				"force_refresh": {
-					"description": "Bypass cache and run a fresh check. Useful after DNS changes.",
+					"description": "Skip cache.",
 					"type": "boolean"
 				},
 				"format": {
-					"description": "Output verbosity. Auto-detected if omitted.",
+					"description": "compact: less text",
 					"type": "string",
 					"enum": [
 						"full",
@@ -1038,42 +1190,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 			},
 			"required": [
 				"domain"
-			]
-		}
-	},
-	{
-		"name": "check_realtime_threat_feed",
-		"description": "Check a domain against BlackVeil real-time threat intelligence (curated intel-gateway feed). Distinct from DNSBL checks. Operator-deploy only; degrades to info when unprovisioned.",
-		"inputSchema": {
-			"type": "object",
-			"properties": {
-				"domain": {
-					"type": "string",
-					"minLength": 1,
-					"maxLength": 253,
-					"description": "Domain to check (e.g., example.com)"
-				},
-				"force_refresh": {
-					"description": "Bypass cache and run a fresh check. Useful after DNS changes.",
-					"type": "boolean"
-				},
-				"format": {
-					"description": "Output verbosity. Auto-detected if omitted.",
-					"type": "string",
-					"enum": [
-						"full",
-						"compact"
-					]
-				}
-			},
-			"required": [
-				"domain"
-			]
+			],
+			"additionalProperties": false
 		}
 	},
 	{
 		"name": "check_resolver_consistency",
-		"description": "Check DNS consistency across 4 public resolvers.",
+		"description": "Check DNS consistency across 4 public resolvers (Cloudflare, Google, Quad9, OpenDNS) for A/AAAA/MX/TXT/NS or one record_type. Use when answers differ by resolver.",
 		"inputSchema": {
 			"type": "object",
 			"properties": {
@@ -1081,7 +1204,7 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 					"type": "string",
 					"minLength": 1,
 					"maxLength": 253,
-					"description": "Domain to check (e.g., example.com)"
+					"description": "e.g. example.com"
 				},
 				"record_type": {
 					"description": "Record type. Omit for A/AAAA/MX/TXT/NS.",
@@ -1098,7 +1221,7 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 					]
 				},
 				"format": {
-					"description": "Output verbosity. Auto-detected if omitted.",
+					"description": "compact: less text",
 					"type": "string",
 					"enum": [
 						"full",
@@ -1108,29 +1231,31 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 			},
 			"required": [
 				"domain"
-			]
+			],
+			"additionalProperties": false
 		}
 	},
 	{
 		"name": "check_root_server_set",
-		"description": "Check the DNS root server set against official root hints, root glue, delegation, serial, and DNSKEY cross-root evidence.",
+		"description": "Query a rotating sample of 3 root servers per call and compare the priming NS set, glue, SOA serials, and cross-root consistency against the embedded official root hints. Uses the live infra probe when available; without it, returns the embedded hints as reference data only.",
 		"inputSchema": {
 			"type": "object",
 			"properties": {
 				"format": {
-					"description": "Output verbosity. Auto-detected if omitted.",
+					"description": "compact: less text",
 					"type": "string",
 					"enum": [
 						"full",
 						"compact"
 					]
 				}
-			}
+			},
+			"additionalProperties": false
 		}
 	},
 	{
 		"name": "check_shadow_domains",
-		"description": "Find alternate TLD variants of a domain (e.g. example.net, example.co) that have weak or missing email authentication and could be used to spoof email. Use when asked about TLD variants with email auth gaps — distinct from check_lookalikes which detects typosquat/homoglyph impersonation domains.",
+		"description": "Find alternate TLD variants of a domain (e.g. example.net, example.co) that have weak or missing email authentication and could be used to spoof email. Use when asked about TLD variants with email auth gaps — distinct from check_lookalikes which checks typosquats and homoglyphs.",
 		"inputSchema": {
 			"type": "object",
 			"properties": {
@@ -1138,14 +1263,14 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 					"type": "string",
 					"minLength": 1,
 					"maxLength": 253,
-					"description": "Domain to check (e.g., example.com)"
+					"description": "e.g. example.com"
 				},
 				"force_refresh": {
-					"description": "Bypass cache and run a fresh check. Useful after DNS changes.",
+					"description": "Skip cache.",
 					"type": "boolean"
 				},
 				"format": {
-					"description": "Output verbosity. Auto-detected if omitted.",
+					"description": "compact: less text",
 					"type": "string",
 					"enum": [
 						"full",
@@ -1155,12 +1280,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 			},
 			"required": [
 				"domain"
-			]
+			],
+			"additionalProperties": false
 		}
 	},
 	{
 		"name": "check_spf",
-		"description": "Look up and validate the SPF record for a domain. Lists all IP addresses and third-party senders authorised to send email on behalf of the domain, flags syntax errors, and shows the trust surface (which mail servers are whitelisted). Use when you need to know who is permitted to send email as a domain. Part of the scan_domain audit.",
+		"description": "Look up and validate the SPF record for a domain. Lists the third-party senders authorised to send email on behalf of the domain, flags syntax errors and broad ranges of IP addresses, and shows the trust surface (which mail servers are whitelisted). Use to learn who is permitted to send email as a domain. Part of scan_domain.",
 		"inputSchema": {
 			"type": "object",
 			"properties": {
@@ -1168,14 +1294,14 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 					"type": "string",
 					"minLength": 1,
 					"maxLength": 253,
-					"description": "Domain to check (e.g., example.com)"
+					"description": "e.g. example.com"
 				},
 				"force_refresh": {
-					"description": "Bypass cache and run a fresh check. Useful after DNS changes.",
+					"description": "Skip cache.",
 					"type": "boolean"
 				},
 				"format": {
-					"description": "Output verbosity. Auto-detected if omitted.",
+					"description": "compact: less text",
 					"type": "string",
 					"enum": [
 						"full",
@@ -1185,12 +1311,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 			},
 			"required": [
 				"domain"
-			]
+			],
+			"additionalProperties": false
 		}
 	},
 	{
 		"name": "check_srv",
-		"description": "Map a domain's DNS-visible service footprint by probing ~16 common SRV record prefixes (email, calendar, messaging, web, directory) in parallel. Returns discovered services and flags insecure service advertisements — e.g. plaintext IMAP/POP3 without an encrypted variant. Use when asked to map DNS-visible services or flag insecure service advertisements.",
+		"description": "Map a domain's DNS-visible service footprint by probing 19 common SRV prefixes (email, calendar, messaging, directory, web) in parallel; returns discovered services and flags insecure advertisements such as plaintext IMAP/POP3/LDAP with no encrypted variant. No match among probed prefixes is not proof the domain has no services. Use to map DNS-visible services.",
 		"inputSchema": {
 			"type": "object",
 			"properties": {
@@ -1198,14 +1325,14 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 					"type": "string",
 					"minLength": 1,
 					"maxLength": 253,
-					"description": "Domain to check (e.g., example.com)"
+					"description": "e.g. example.com"
 				},
 				"force_refresh": {
-					"description": "Bypass cache and run a fresh check. Useful after DNS changes.",
+					"description": "Skip cache.",
 					"type": "boolean"
 				},
 				"format": {
-					"description": "Output verbosity. Auto-detected if omitted.",
+					"description": "compact: less text",
 					"type": "string",
 					"enum": [
 						"full",
@@ -1215,12 +1342,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 			},
 			"required": [
 				"domain"
-			]
+			],
+			"additionalProperties": false
 		}
 	},
 	{
 		"name": "check_ssl",
-		"description": "Check the SSL/TLS certificate for a domain. Shows the issuer (Certificate Authority), expiry date (when the certificate expires), supported protocol versions (TLS 1.2/1.3), and HTTPS configuration. Use to verify certificate validity and who issued it. Part of the scan_domain audit.",
+		"description": "Check HTTPS/TLS posture: reachability, HSTS, HTTP-to-HTTPS redirect, and certificate issuer, expiry and SAN count from CT logs (the latest LOGGED certificate, which may differ from the one served). servedCertificate gives the issuer and expiry of the one actually SERVED on port 443, or not_assessed with a reason. TLS versions and cipher suites are not assessed. Part of scan_domain.",
 		"inputSchema": {
 			"type": "object",
 			"properties": {
@@ -1228,14 +1356,14 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 					"type": "string",
 					"minLength": 1,
 					"maxLength": 253,
-					"description": "Domain to check (e.g., example.com)"
+					"description": "e.g. example.com"
 				},
 				"force_refresh": {
-					"description": "Bypass cache and run a fresh check. Useful after DNS changes.",
+					"description": "Skip cache.",
 					"type": "boolean"
 				},
 				"format": {
-					"description": "Output verbosity. Auto-detected if omitted.",
+					"description": "compact: less text",
 					"type": "string",
 					"enum": [
 						"full",
@@ -1245,12 +1373,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 			},
 			"required": [
 				"domain"
-			]
+			],
+			"additionalProperties": false
 		}
 	},
 	{
 		"name": "check_subdomailing",
-		"description": "Detect SubdoMailing risk: analyzes the SPF include chain for dangling or hijackable subdomains that could let an attacker send email as the domain. Use when you want to know if an SPF include chain can be hijacked through a dangling domain, or to detect subdomain mailing risk hidden in SPF includes. Part of the scan_domain audit.",
+		"description": "Detect SubdoMailing risk: analyzes the SPF include chain for dangling or hijackable subdomains that could let an attacker send email as the domain. Use when you want to know if an SPF include chain can be hijacked through a dangling domain, or to detect subdomain mailing risk hidden in SPF includes. Part of scan_domain.",
 		"inputSchema": {
 			"type": "object",
 			"properties": {
@@ -1258,14 +1387,14 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 					"type": "string",
 					"minLength": 1,
 					"maxLength": 253,
-					"description": "Domain to check (e.g., example.com)"
+					"description": "e.g. example.com"
 				},
 				"force_refresh": {
-					"description": "Bypass cache and run a fresh check. Useful after DNS changes.",
+					"description": "Skip cache.",
 					"type": "boolean"
 				},
 				"format": {
-					"description": "Output verbosity. Auto-detected if omitted.",
+					"description": "compact: less text",
 					"type": "string",
 					"enum": [
 						"full",
@@ -1275,12 +1404,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 			},
 			"required": [
 				"domain"
-			]
+			],
+			"additionalProperties": false
 		}
 	},
 	{
 		"name": "check_subdomain_takeover",
-		"description": "Sweep subdomains for dangling CNAMEs pointing to deprovisioned cloud services that could be claimed by an attacker (subdomain takeover vulnerabilities). Detects 16 provider families (AWS S3/CloudFront, Azure Front Door/CDN/Blob/App Service, GCP Cloud Storage, Heroku, GitHub Pages, Vercel, Firebase, Shopify, etc.). Use when asked if subdomains are pointing to deprovisioned cloud services. Pair with discover_subdomains for full inventory.",
+		"description": "Sweep subdomains for dangling CNAMEs pointing at deprovisioned cloud services an attacker could claim (subdomain takeover); covers ~30 provider families such as AWS S3/CloudFront, Azure, GCP Storage, Heroku, GitHub Pages, Vercel and Firebase. Use when asked if subdomains point to deprovisioned services. Pair with discover_subdomains to widen candidates (it returns a CT sample).",
 		"inputSchema": {
 			"type": "object",
 			"properties": {
@@ -1288,10 +1418,10 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 					"type": "string",
 					"minLength": 1,
 					"maxLength": 253,
-					"description": "Domain to check (e.g., example.com)."
+					"description": "e.g. example.com"
 				},
 				"subdomains": {
-					"description": "Optional explicit subdomain list (full FQDNs or short labels). When provided (deduped, capped at 1000), this list is swept instead of the 15-name built-in. Source from Certificate-Transparency enumeration or brand-audit discovery.",
+					"description": "Names under this domain to sweep (full or short; max 1000). Default: 15 built-in plus index names.",
 					"maxItems": 1000,
 					"type": "array",
 					"items": {
@@ -1301,11 +1431,11 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 					}
 				},
 				"force_refresh": {
-					"description": "Bypass cache and run a fresh check. Useful after DNS changes.",
+					"description": "Skip cache.",
 					"type": "boolean"
 				},
 				"format": {
-					"description": "Output verbosity. Auto-detected if omitted.",
+					"description": "compact: less text",
 					"type": "string",
 					"enum": [
 						"full",
@@ -1315,12 +1445,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 			},
 			"required": [
 				"domain"
-			]
+			],
+			"additionalProperties": false
 		}
 	},
 	{
 		"name": "check_svcb_https",
-		"description": "Validate HTTPS/SVCB records (RFC 9460) for modern transport capability advertisement. Part of the scan_domain audit.",
+		"description": "Validate HTTPS/SVCB records (RFC 9460) for modern transport capability advertisement. Part of scan_domain.",
 		"inputSchema": {
 			"type": "object",
 			"properties": {
@@ -1328,14 +1459,14 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 					"type": "string",
 					"minLength": 1,
 					"maxLength": 253,
-					"description": "Domain to check (e.g., example.com)"
+					"description": "e.g. example.com"
 				},
 				"force_refresh": {
-					"description": "Bypass cache and run a fresh check. Useful after DNS changes.",
+					"description": "Skip cache.",
 					"type": "boolean"
 				},
 				"format": {
-					"description": "Output verbosity. Auto-detected if omitted.",
+					"description": "compact: less text",
 					"type": "string",
 					"enum": [
 						"full",
@@ -1345,12 +1476,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 			},
 			"required": [
 				"domain"
-			]
+			],
+			"additionalProperties": false
 		}
 	},
 	{
 		"name": "check_tlsrpt",
-		"description": "Check whether a domain has SMTP TLS Reporting (TLS-RPT) configured. Queries _smtp._tls.<domain> for the v=TLSRPTv1 record and validates its reporting destination (rua= mailto:/https:), flagging a missing record, duplicate records, or an invalid/absent reporting URI. Complements MTA-STS by giving visibility into TLS delivery failures. Part of the scan_domain audit.",
+		"description": "Check whether a domain has SMTP TLS Reporting (TLS-RPT) configured. Queries _smtp._tls.<domain> for the v=TLSRPTv1 record and validates its reporting destination (rua= mailto:/https:), flagging a missing record, duplicate records, or an invalid/absent reporting URI. Complements MTA-STS by giving visibility into TLS delivery failures. Part of scan_domain.",
 		"inputSchema": {
 			"type": "object",
 			"properties": {
@@ -1358,14 +1490,14 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 					"type": "string",
 					"minLength": 1,
 					"maxLength": 253,
-					"description": "Domain to check (e.g., example.com)"
+					"description": "e.g. example.com"
 				},
 				"force_refresh": {
-					"description": "Bypass cache and run a fresh check. Useful after DNS changes.",
+					"description": "Skip cache.",
 					"type": "boolean"
 				},
 				"format": {
-					"description": "Output verbosity. Auto-detected if omitted.",
+					"description": "compact: less text",
 					"type": "string",
 					"enum": [
 						"full",
@@ -1375,12 +1507,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 			},
 			"required": [
 				"domain"
-			]
+			],
+			"additionalProperties": false
 		}
 	},
 	{
 		"name": "check_txt_hygiene",
-		"description": "Audit TXT records for stale entries and SaaS exposure.",
+		"description": "Audit a domain's TXT records for stale entries and SaaS exposure (old verifications, clutter, misplaced DMARC). Use for TXT cleanup; check_zone_hygiene covers subdomains and SOA.",
 		"inputSchema": {
 			"type": "object",
 			"properties": {
@@ -1388,14 +1521,14 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 					"type": "string",
 					"minLength": 1,
 					"maxLength": 253,
-					"description": "Domain to check (e.g., example.com)"
+					"description": "e.g. example.com"
 				},
 				"force_refresh": {
-					"description": "Bypass cache and run a fresh check. Useful after DNS changes.",
+					"description": "Skip cache.",
 					"type": "boolean"
 				},
 				"format": {
-					"description": "Output verbosity. Auto-detected if omitted.",
+					"description": "compact: less text",
 					"type": "string",
 					"enum": [
 						"full",
@@ -1405,7 +1538,8 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 			},
 			"required": [
 				"domain"
-			]
+			],
+			"additionalProperties": false
 		}
 	},
 	{
@@ -1418,14 +1552,14 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 					"type": "string",
 					"minLength": 1,
 					"maxLength": 253,
-					"description": "Domain to check (e.g., example.com)"
+					"description": "e.g. example.com"
 				},
 				"force_refresh": {
-					"description": "Bypass cache and run a fresh check. Useful after DNS changes.",
+					"description": "Skip cache.",
 					"type": "boolean"
 				},
 				"format": {
-					"description": "Output verbosity. Auto-detected if omitted.",
+					"description": "compact: less text",
 					"type": "string",
 					"enum": [
 						"full",
@@ -1435,7 +1569,8 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 			},
 			"required": [
 				"domain"
-			]
+			],
+			"additionalProperties": false
 		}
 	},
 	{
@@ -1451,11 +1586,11 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 					"description": "Domain to scan and compare."
 				},
 				"force_refresh": {
-					"description": "Bypass cache and run a fresh check. Useful after DNS changes.",
+					"description": "Skip cache.",
 					"type": "boolean"
 				},
 				"format": {
-					"description": "Output verbosity. Auto-detected if omitted.",
+					"description": "compact: less text",
 					"type": "string",
 					"enum": [
 						"full",
@@ -1523,14 +1658,15 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 							"maximum": 9007199254740991
 						}
 					},
-					"additionalProperties": {},
-					"description": "Policy/requirements baseline OBJECT for compliance enforcement — \"does this domain meet these required controls?\" (grade/score floors, require_* flags, max_*_findings). NOT a prior scan. For drift-over-time vs a previous ScanScore (or the literal \"cached\"), use analyze_drift instead."
+					"additionalProperties": false,
+					"description": "Required-controls policy (grade/score floors, require_* flags). Not a prior scan; see analyze_drift."
 				}
 			},
 			"required": [
 				"domain",
 				"baseline"
-			]
+			],
+			"additionalProperties": false
 		}
 	},
 	{
@@ -1551,11 +1687,11 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 					"description": "Domains to compare (2–5 domains)"
 				},
 				"force_refresh": {
-					"description": "Bypass cache and run a fresh check. Useful after DNS changes.",
+					"description": "Skip cache.",
 					"type": "boolean"
 				},
 				"format": {
-					"description": "Output verbosity. Auto-detected if omitted.",
+					"description": "compact: less text",
 					"type": "string",
 					"enum": [
 						"full",
@@ -1565,7 +1701,84 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 			},
 			"required": [
 				"domains"
-			]
+			],
+			"additionalProperties": false
+		}
+	},
+	{
+		"name": "correlate_certificates",
+		"description": "Compare a domain with up to 4 others on three certificate signals from the owned CT index: shared certificate serial, sibling certificate spanning both apexes, nearest issue-time gap. Each is observed, absent or not-assessed; not-assessed never means unrelated. Shared-certificate evidence exists only for certificates logged after 7 December 2026.",
+		"inputSchema": {
+			"type": "object",
+			"properties": {
+				"domain": {
+					"type": "string",
+					"minLength": 1,
+					"maxLength": 253,
+					"description": "Subject domain, e.g. example.com."
+				},
+				"candidate_domains": {
+					"minItems": 1,
+					"maxItems": 4,
+					"type": "array",
+					"items": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 253
+					},
+					"description": "1 to 4 domains to compare with the subject. Not the subject itself."
+				},
+				"window_seconds": {
+					"description": "Co-issuance tolerance in seconds, 0 to 86400. Default 60.",
+					"type": "integer",
+					"minimum": 0,
+					"maximum": 86400
+				},
+				"format": {
+					"description": "compact: less text",
+					"type": "string",
+					"enum": [
+						"full",
+						"compact"
+					]
+				}
+			},
+			"required": [
+				"domain",
+				"candidate_domains"
+			],
+			"additionalProperties": false
+		}
+	},
+	{
+		"name": "count_cohort_fields",
+		"description": "Counts three scan fields across the domains of finished batch_scan_start jobs: DMARC policy, inbound mail provider and DNSSEC state. Reports each count and its share of the domains where that field was measured, with that denominator stated. Domains that do not exist, could not be scanned or lacked a measurement are counted apart. Reads stored results; scans nothing.",
+		"inputSchema": {
+			"type": "object",
+			"properties": {
+				"job_ids": {
+					"minItems": 1,
+					"maxItems": 50,
+					"type": "array",
+					"items": {
+						"type": "string",
+						"pattern": "^bs_[a-f0-9]{40}$"
+					},
+					"description": "Job IDs from batch_scan_start (1-50)."
+				},
+				"format": {
+					"description": "compact: less text",
+					"type": "string",
+					"enum": [
+						"full",
+						"compact"
+					]
+				}
+			},
+			"required": [
+				"job_ids"
+			],
+			"additionalProperties": false
 		}
 	},
 	{
@@ -1578,14 +1791,14 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 					"type": "string",
 					"minLength": 1,
 					"maxLength": 253,
-					"description": "Domain to check (e.g., example.com)"
+					"description": "e.g. example.com"
 				},
 				"force_refresh": {
-					"description": "Bypass cache and run a fresh check. Useful after DNS changes.",
+					"description": "Skip cache.",
 					"type": "boolean"
 				},
 				"format": {
-					"description": "Output verbosity. Auto-detected if omitted.",
+					"description": "compact: less text",
 					"type": "string",
 					"enum": [
 						"full",
@@ -1595,7 +1808,8 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 			},
 			"required": [
 				"domain"
-			]
+			],
+			"additionalProperties": false
 		}
 	},
 	{
@@ -1609,11 +1823,20 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 					"minLength": 1,
 					"maxLength": 64,
 					"description": "Watch ID returned by register_brand_audit_watch."
+				},
+				"format": {
+					"description": "compact: less text",
+					"type": "string",
+					"enum": [
+						"full",
+						"compact"
+					]
 				}
 			},
 			"required": [
 				"watchId"
-			]
+			],
+			"additionalProperties": false
 		}
 	},
 	{
@@ -1626,7 +1849,7 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 					"type": "string",
 					"minLength": 1,
 					"maxLength": 253,
-					"description": "The exact seed domain to expand, scanned verbatim (e.g., example.com). Do NOT normalize, resolve, or substitute a brand's canonical/main domain — pass the literal domain the user named (e.g. pass `clau.de`, not `anthropic.com`). Use `brand_aliases` for related brand labels."
+					"description": "Seed domain, used verbatim: never normalize or swap in a canonical domain (clau.de stays clau.de)."
 				},
 				"signals": {
 					"description": "Signal modules to invoke. Defaults to all 12 discovery/enrichment signals.",
@@ -1660,7 +1883,7 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 					]
 				},
 				"planner_mode": {
-					"description": "Planner mode for staged discovery fanout. observe emits metrics; enforce applies candidate-backed signal caps.",
+					"description": "Discovery planner: observe emits metrics; enforce applies candidate-backed signal caps.",
 					"type": "string",
 					"enum": [
 						"off",
@@ -1706,7 +1929,7 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 				},
 				"discovery_mode": {
 					"default": "classic",
-					"description": "Discovery mode. \"classic\" (default, BSL-licensed) runs the public signal-sweep pipeline. \"tiered\" layers Tier 0 (tenant-declared portfolio), Tier 1 (infrastructure-graph), and Tier 2 (declared-evidence) lookups in front of the legacy sweep, falling back to Tier 3 (the existing sweep) only on cache miss / very_stale fingerprint / uncovered caller candidates. Tiered mode requires private BlackVeil service bindings — BSL self-hosts should leave this on \"classic\".",
+					"description": "\"classic\" (default) runs the public signal sweep; \"tiered\" adds private-binding tier lookups first.",
 					"type": "string",
 					"enum": [
 						"classic",
@@ -1714,15 +1937,15 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 					]
 				},
 				"ownership_verified": {
-					"description": "Caller attests that the seed domain is owned or authorized for scanning. Required when discovery_mode is \"tiered\" and the caller is not an enterprise/owner/partner principal. Prevents unauthorized mass reconnaissance via deep tier lookups.",
+					"description": "Attest you own or may scan the seed domain. Required for \"tiered\" unless enterprise/owner/partner.",
 					"type": "boolean"
 				},
 				"force_refresh": {
-					"description": "Bypass cache and run a fresh check. Useful after DNS changes.",
+					"description": "Skip cache.",
 					"type": "boolean"
 				},
 				"format": {
-					"description": "Output verbosity. Auto-detected if omitted.",
+					"description": "compact: less text",
 					"type": "string",
 					"enum": [
 						"full",
@@ -1733,7 +1956,8 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 			"required": [
 				"domain",
 				"discovery_mode"
-			]
+			],
+			"additionalProperties": false
 		}
 	},
 	{
@@ -1747,16 +1971,25 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 					"minLength": 1,
 					"maxLength": 64,
 					"description": "Operation ID returned by discover_brand_domains_start."
+				},
+				"format": {
+					"description": "compact: less text",
+					"type": "string",
+					"enum": [
+						"full",
+						"compact"
+					]
 				}
 			},
 			"required": [
 				"operationId"
-			]
+			],
+			"additionalProperties": false
 		}
 	},
 	{
 		"name": "discover_brand_domains_start",
-		"description": "Start an async brand-domain discovery for the EXACT seed domain provided (the async sibling of discover_brand_domains, which can run ~24s and time out interactive clients). Same args as discover_brand_domains. Returns { auditId, queuedAt, etaSeconds } immediately; poll with discover_brand_domains_status and fetch ranked candidates with discover_brand_domains_findings once complete.",
+		"description": "Start an async brand-domain discovery for the EXACT seed domain provided (the async sibling of discover_brand_domains, which can run ~24s and time out interactive clients). Same args as discover_brand_domains. Returns { auditId, queuedAt, etaSeconds }; pass auditId as operationId to discover_brand_domains_status (poll) and discover_brand_domains_findings (ranked candidates).",
 		"inputSchema": {
 			"type": "object",
 			"properties": {
@@ -1764,7 +1997,7 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 					"type": "string",
 					"minLength": 1,
 					"maxLength": 253,
-					"description": "The exact seed domain to expand, scanned verbatim (e.g., example.com). Do NOT normalize, resolve, or substitute a brand's canonical/main domain — pass the literal domain the user named (e.g. pass `clau.de`, not `anthropic.com`). Use `brand_aliases` for related brand labels."
+					"description": "Seed domain, used verbatim: never normalize or swap in a canonical domain (clau.de stays clau.de)."
 				},
 				"signals": {
 					"description": "Signal modules to invoke. Defaults to all 12 discovery/enrichment signals.",
@@ -1798,7 +2031,7 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 					]
 				},
 				"planner_mode": {
-					"description": "Planner mode for staged discovery fanout. observe emits metrics; enforce applies candidate-backed signal caps.",
+					"description": "Discovery planner: observe emits metrics; enforce applies candidate-backed signal caps.",
 					"type": "string",
 					"enum": [
 						"off",
@@ -1844,7 +2077,7 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 				},
 				"discovery_mode": {
 					"default": "classic",
-					"description": "Discovery mode. \"classic\" (default, BSL-licensed) runs the public signal-sweep pipeline. \"tiered\" layers Tier 0 (tenant-declared portfolio), Tier 1 (infrastructure-graph), and Tier 2 (declared-evidence) lookups in front of the legacy sweep, falling back to Tier 3 (the existing sweep) only on cache miss / very_stale fingerprint / uncovered caller candidates. Tiered mode requires private BlackVeil service bindings — BSL self-hosts should leave this on \"classic\".",
+					"description": "\"classic\" (default) runs the public signal sweep; \"tiered\" adds private-binding tier lookups first.",
 					"type": "string",
 					"enum": [
 						"classic",
@@ -1852,15 +2085,15 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 					]
 				},
 				"ownership_verified": {
-					"description": "Caller attests that the seed domain is owned or authorized for scanning. Required when discovery_mode is \"tiered\" and the caller is not an enterprise/owner/partner principal. Prevents unauthorized mass reconnaissance via deep tier lookups.",
+					"description": "Attest you own or may scan the seed domain. Required for \"tiered\" unless enterprise/owner/partner.",
 					"type": "boolean"
 				},
 				"force_refresh": {
-					"description": "Bypass cache and run a fresh check. Useful after DNS changes.",
+					"description": "Skip cache.",
 					"type": "boolean"
 				},
 				"format": {
-					"description": "Output verbosity. Auto-detected if omitted.",
+					"description": "compact: less text",
 					"type": "string",
 					"enum": [
 						"full",
@@ -1871,7 +2104,8 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 			"required": [
 				"domain",
 				"discovery_mode"
-			]
+			],
+			"additionalProperties": false
 		}
 	},
 	{
@@ -1885,16 +2119,25 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 					"minLength": 1,
 					"maxLength": 64,
 					"description": "Operation ID returned by discover_brand_domains_start."
+				},
+				"format": {
+					"description": "compact: less text",
+					"type": "string",
+					"enum": [
+						"full",
+						"compact"
+					]
 				}
 			},
 			"required": [
 				"operationId"
-			]
+			],
+			"additionalProperties": false
 		}
 	},
 	{
 		"name": "discover_subdomains",
-		"description": "Find subdomains of a domain using Certificate Transparency logs. Reveals shadow IT, forgotten services, and unauthorized certificate issuance.",
+		"description": "Find subdomains via Certificate Transparency logs to reveal shadow IT and forgotten services. Returns a CT SAMPLE, not an asset inventory: counts are a lower bound, hosts without a logged certificate never appear, and a per-source `coverage` record states what was consulted. `countBasis` marks totalSubdomains as `sample` or a cut-recall `floor`; `concreteSubdomains` excludes wildcards.",
 		"inputSchema": {
 			"type": "object",
 			"properties": {
@@ -1902,14 +2145,14 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 					"type": "string",
 					"minLength": 1,
 					"maxLength": 253,
-					"description": "Domain to check (e.g., example.com)"
+					"description": "e.g. example.com"
 				},
 				"force_refresh": {
-					"description": "Bypass cache and run a fresh check. Useful after DNS changes.",
+					"description": "Skip cache.",
 					"type": "boolean"
 				},
 				"format": {
-					"description": "Output verbosity. Auto-detected if omitted.",
+					"description": "compact: less text",
 					"type": "string",
 					"enum": [
 						"full",
@@ -1919,12 +2162,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 			},
 			"required": [
 				"domain"
-			]
+			],
+			"additionalProperties": false
 		}
 	},
 	{
 		"name": "explain_finding",
-		"description": "Explain a finding with impact and remediation.",
+		"description": "Explain a finding from scan_domain or a check_* tool: pass its category as checkType, severity as status, detail text as details. Returns explanation, impact, remediation and references.",
 		"inputSchema": {
 			"type": "object",
 			"properties": {
@@ -1954,7 +2198,7 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 					"maxLength": 2000
 				},
 				"format": {
-					"description": "Output verbosity. Auto-detected if omitted.",
+					"description": "compact: less text",
 					"type": "string",
 					"enum": [
 						"full",
@@ -1965,7 +2209,8 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 			"required": [
 				"checkType",
 				"status"
-			]
+			],
+			"additionalProperties": false
 		}
 	},
 	{
@@ -1990,7 +2235,7 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 					"type": "string",
 					"minLength": 1,
 					"maxLength": 253,
-					"description": "Domain (e.g., example.com)"
+					"description": "e.g. example.com"
 				},
 				"include_providers": {
 					"description": "spf_record: providers to include (e.g., [\"google\"]).",
@@ -2056,7 +2301,7 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 					"type": "boolean"
 				},
 				"format": {
-					"description": "Output verbosity. Auto-detected if omitted.",
+					"description": "compact: less text",
 					"type": "string",
 					"enum": [
 						"full",
@@ -2067,12 +2312,22 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 			"required": [
 				"artifact",
 				"domain"
-			]
+			],
+			"additionalProperties": false
+		}
+	},
+	{
+		"name": "get_access_context",
+		"description": "Read the effective authentication context for this request: tier, owner-IP-gate disposition, a keyed pseudonymous principal reference, server version and observation time. Performs no target checks or quota/session/cache/job writes. An unavailable result is not anonymous/free fallback.",
+		"inputSchema": {
+			"type": "object",
+			"properties": {},
+			"additionalProperties": false
 		}
 	},
 	{
 		"name": "get_benchmark",
-		"description": "Get industry benchmark data: shows what percentile a domain's security score ranks at within its sector or country cohort, the mean score, and the most common DNS security failures across the industry. Use when asked how a score compares to the industry average, what percentile a score is in, or what the most common security failures are in an industry or sector.",
+		"description": "Get benchmark data for one scoring profile (default mail_enabled): score distribution with cumulative percentiles, mean and median, and the most common failing check categories. Takes no domain, sector or country, so it does not rank a domain itself. Use when asked how a score compares to the industry average, what percentile a score falls in, or the most common security failures.",
 		"inputSchema": {
 			"type": "object",
 			"properties": {
@@ -2089,32 +2344,15 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 					]
 				},
 				"format": {
-					"description": "Output verbosity. Auto-detected if omitted.",
+					"description": "compact: less text",
 					"type": "string",
 					"enum": [
 						"full",
 						"compact"
 					]
 				}
-			}
-		}
-	},
-	{
-		"name": "get_ca_policies",
-		"description": "Retrieve Conditional Access policies for a Microsoft Entra tenant. Requires m365Proxy service binding; returns { unprovisioned: true } when absent. A `representative: true` field in the response marks sample (non-live) data until live Graph reads land.",
-		"inputSchema": {
-			"type": "object",
-			"properties": {
-				"ms_tenant_id": {
-					"type": "string",
-					"minLength": 1,
-					"maxLength": 200,
-					"description": "Microsoft Entra tenant ID (GUID or domain)."
-				}
 			},
-			"required": [
-				"ms_tenant_id"
-			]
+			"additionalProperties": false
 		}
 	},
 	{
@@ -2142,13 +2380,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 					"maxLength": 2
 				},
 				"sector": {
-					"description": "Sector label (e.g., \"finance\"). Forwarded to the cohort endpoint; sector filtering is planned for a future release.",
+					"description": "Sector label, e.g. \"finance\". Accepted but not yet used to filter the cohort.",
 					"type": "string",
 					"minLength": 1,
 					"maxLength": 100
 				},
 				"format": {
-					"description": "Output verbosity. Auto-detected if omitted.",
+					"description": "compact: less text",
 					"type": "string",
 					"enum": [
 						"full",
@@ -2159,7 +2397,8 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 			"required": [
 				"domain",
 				"score"
-			]
+			],
+			"additionalProperties": false
 		}
 	},
 	{
@@ -2187,7 +2426,7 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 					]
 				},
 				"format": {
-					"description": "Output verbosity. Auto-detected if omitted.",
+					"description": "compact: less text",
 					"type": "string",
 					"enum": [
 						"full",
@@ -2197,15 +2436,71 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 			},
 			"required": [
 				"provider"
-			]
+			],
+			"additionalProperties": false
 		}
 	},
 	{
 		"name": "list_brand_audit_watches",
-		"description": "Returns the caller's recurring brand-audit watches: watchId, domain, interval, webhook presence, last-run time, and active state. Owner-scoped. Read-only.",
+		"description": "Returns the caller's recurring brand-audit watches: watchId, domain, interval, webhook presence, last run with its outcome and auditId, waiting webhook delivery, active state and pause. Owner-scoped. Read-only.",
 		"inputSchema": {
 			"type": "object",
-			"properties": {}
+			"properties": {
+				"format": {
+					"description": "compact: less text",
+					"type": "string",
+					"enum": [
+						"full",
+						"compact"
+					]
+				}
+			},
+			"additionalProperties": false
+		}
+	},
+	{
+		"name": "list_certificates_issued",
+		"description": "List names on certificates issued for a domain between two dates (since inclusive, until exclusive), from the owned CT index, paged by cursor with no silent cap. The index is forward-only (from 2026-10-17): `window.status` says if the window is covered, and an empty result outside coverage is not looked at, never none issued. Names are not certificates.",
+		"inputSchema": {
+			"type": "object",
+			"properties": {
+				"domain": {
+					"type": "string",
+					"minLength": 1,
+					"maxLength": 253,
+					"description": "Domain whose certificates to list (e.g., example.com). Names under it are included."
+				},
+				"since": {
+					"description": "Window start, inclusive: ISO date (2026-11-01) or UTC timestamp. Give since, until or both.",
+					"type": "string",
+					"minLength": 10,
+					"maxLength": 40
+				},
+				"until": {
+					"description": "Window end, exclusive: ISO timestamp, or a bare date that includes that whole UTC day.",
+					"type": "string",
+					"minLength": 10,
+					"maxLength": 40
+				},
+				"cursor": {
+					"description": "nextCursor of the previous page, with the same domain, since and until. Omit for page one.",
+					"type": "string",
+					"minLength": 1,
+					"maxLength": 512
+				},
+				"format": {
+					"description": "compact: less text",
+					"type": "string",
+					"enum": [
+						"full",
+						"compact"
+					]
+				}
+			},
+			"required": [
+				"domain"
+			],
+			"additionalProperties": false
 		}
 	},
 	{
@@ -2218,14 +2513,14 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 					"type": "string",
 					"minLength": 1,
 					"maxLength": 253,
-					"description": "Domain to check (e.g., example.com)"
+					"description": "e.g. example.com"
 				},
 				"force_refresh": {
-					"description": "Bypass cache and run a fresh check. Useful after DNS changes.",
+					"description": "Skip cache.",
 					"type": "boolean"
 				},
 				"format": {
-					"description": "Output verbosity. Auto-detected if omitted.",
+					"description": "compact: less text",
 					"type": "string",
 					"enum": [
 						"full",
@@ -2235,7 +2530,8 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 			},
 			"required": [
 				"domain"
-			]
+			],
+			"additionalProperties": false
 		}
 	},
 	{
@@ -2248,14 +2544,14 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 					"type": "string",
 					"minLength": 1,
 					"maxLength": 253,
-					"description": "Domain to check (e.g., example.com)"
+					"description": "e.g. example.com"
 				},
 				"force_refresh": {
-					"description": "Bypass cache and run a fresh check. Useful after DNS changes.",
+					"description": "Skip cache.",
 					"type": "boolean"
 				},
 				"format": {
-					"description": "Output verbosity. Auto-detected if omitted.",
+					"description": "compact: less text",
 					"type": "string",
 					"enum": [
 						"full",
@@ -2265,19 +2561,21 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 			},
 			"required": [
 				"domain"
-			]
+			],
+			"additionalProperties": false
 		}
 	},
 	{
 		"name": "osint_investigate_domain_start",
-		"description": "Start an async OSINT investigation for a domain. Operator-deploy only; degrades to info when unprovisioned. Returns an investigationId immediately — poll with osint_investigation_status and retrieve results with osint_investigation_report.",
+		"description": "Start an async OSINT investigation for a domain. Operator-deploy only; targets must be on the recon watchlist; degrades to info when unprovisioned. Returns an investigationId (valid 24h) — poll with osint_investigation_status and retrieve results with osint_investigation_report.",
 		"inputSchema": {
 			"type": "object",
 			"properties": {
 				"query": {
 					"type": "string",
 					"minLength": 1,
-					"maxLength": 253
+					"maxLength": 253,
+					"description": "Investigation subject, per tool: a domain, public IP, organisation name, email address or username."
 				}
 			},
 			"required": [
@@ -2288,14 +2586,15 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 	},
 	{
 		"name": "osint_investigate_email_start",
-		"description": "Start an async OSINT investigation for an email address (breach exposure, account correlation). Owner/enterprise tier only — people-centric OSINT is restricted to prevent misuse. Returns an investigationId immediately — poll with osint_investigation_status and retrieve results with osint_investigation_report.",
+		"description": "Start an async OSINT investigation for an email address (breach exposure, account correlation). Owner/enterprise tier only — people-centric OSINT is restricted to prevent misuse. Returns an investigationId (valid 24h) — poll with osint_investigation_status and retrieve results with osint_investigation_report.",
 		"inputSchema": {
 			"type": "object",
 			"properties": {
 				"query": {
 					"type": "string",
 					"minLength": 1,
-					"maxLength": 253
+					"maxLength": 253,
+					"description": "Investigation subject, per tool: a domain, public IP, organisation name, email address or username."
 				}
 			},
 			"required": [
@@ -2306,14 +2605,15 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 	},
 	{
 		"name": "osint_investigate_infrastructure_start",
-		"description": "Start an async deep-infrastructure OSINT investigation for a query (domain, IP, or org). Operator-deploy only; degrades to info when unprovisioned. Returns an investigationId immediately — poll with osint_investigation_status.",
+		"description": "Start an async deep-infrastructure OSINT investigation for a query (domain, IP, or org). Operator-deploy only; targets must be on the recon watchlist; degrades to info when unprovisioned. Returns an investigationId (valid 24h) — poll with osint_investigation_status, then osint_investigation_report.",
 		"inputSchema": {
 			"type": "object",
 			"properties": {
 				"query": {
 					"type": "string",
 					"minLength": 1,
-					"maxLength": 253
+					"maxLength": 253,
+					"description": "Investigation subject, per tool: a domain, public IP, organisation name, email address or username."
 				}
 			},
 			"required": [
@@ -2324,14 +2624,15 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 	},
 	{
 		"name": "osint_investigate_supply_chain_start",
-		"description": "Start an async supply-chain OSINT investigation for a query. Operator-deploy only; degrades to info when unprovisioned. Returns an investigationId immediately — poll with osint_investigation_status.",
+		"description": "Start an async supply-chain OSINT investigation for a query. Operator-deploy only; targets must be on the recon watchlist; degrades to info when unprovisioned. Returns an investigationId (valid 24h) — poll with osint_investigation_status, then osint_investigation_report.",
 		"inputSchema": {
 			"type": "object",
 			"properties": {
 				"query": {
 					"type": "string",
 					"minLength": 1,
-					"maxLength": 253
+					"maxLength": 253,
+					"description": "Investigation subject, per tool: a domain, public IP, organisation name, email address or username."
 				}
 			},
 			"required": [
@@ -2342,14 +2643,15 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 	},
 	{
 		"name": "osint_investigate_username_start",
-		"description": "Start an async OSINT investigation for a username (cross-platform presence, breach correlation). Owner/enterprise tier only — people-centric OSINT is restricted to prevent misuse. Returns an investigationId immediately — poll with osint_investigation_status and retrieve results with osint_investigation_report.",
+		"description": "Start an async OSINT investigation for a username (cross-platform presence, breach correlation). Owner/enterprise tier only — people-centric OSINT is restricted to prevent misuse. Returns an investigationId (valid 24h) — poll with osint_investigation_status and retrieve results with osint_investigation_report.",
 		"inputSchema": {
 			"type": "object",
 			"properties": {
 				"query": {
 					"type": "string",
 					"minLength": 1,
-					"maxLength": 253
+					"maxLength": 253,
+					"description": "Investigation subject, per tool: a domain, public IP, organisation name, email address or username."
 				}
 			},
 			"required": [
@@ -2360,14 +2662,15 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 	},
 	{
 		"name": "osint_investigation_report",
-		"description": "Retrieve the final report of a completed OSINT investigation by investigationId. Operator-deploy only; degrades to info when unprovisioned or not yet complete.",
+		"description": "Retrieve the final report of a completed OSINT investigation by investigationId. For a deep_infrastructure or supply_chain investigation the report also composes discover_subdomains for the target (a cached CT sample under `ctDiscovery`, never an inventory). Operator-deploy only; degrades to info when unprovisioned or not yet complete.",
 		"inputSchema": {
 			"type": "object",
 			"properties": {
 				"investigationId": {
 					"type": "string",
 					"minLength": 1,
-					"maxLength": 128
+					"maxLength": 128,
+					"description": "Investigation ID returned by an osint_investigate_*_start tool."
 				}
 			},
 			"required": [
@@ -2378,14 +2681,15 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 	},
 	{
 		"name": "osint_investigation_status",
-		"description": "Poll the status of an OSINT investigation by investigationId. Operator-deploy only; degrades to info when unprovisioned. Returns current status (running | completed | failed) and progress metadata.",
+		"description": "Poll the status of an OSINT investigation by investigationId from an osint_investigate_*_start tool. Operator-deploy only; degrades to info when unprovisioned. Returns current status (running | completed | failed) and progress metadata.",
 		"inputSchema": {
 			"type": "object",
 			"properties": {
 				"investigationId": {
 					"type": "string",
 					"minLength": 1,
-					"maxLength": 128
+					"maxLength": 128,
+					"description": "Investigation ID returned by an osint_investigate_*_start tool."
 				}
 			},
 			"required": [
@@ -2395,70 +2699,42 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 		}
 	},
 	{
-		"name": "query_signins",
-		"description": "Query Microsoft Entra sign-in logs for a tenant. Optionally filter by user principal name, failure status, or lookback window. Requires m365Proxy service binding; returns { unprovisioned: true } when absent. A `representative: true` field in the response marks sample (non-live) data until live Graph reads land.",
+		"name": "prioritize_portfolio_leads",
+		"description": "Rank a brand’s portfolio (or an explicit domain set) into prioritized registrar-partner sales leads by product-gap value × severity. Multi-domain, paid. Reuses map_registrar_products per domain, then ranks. Distinct from map_registrar_products (per-domain product mapping) and batch_scan (raw scores).",
 		"inputSchema": {
 			"type": "object",
 			"properties": {
-				"ms_tenant_id": {
+				"domains": {
+					"description": "Explicit domain set to rank (max 10). Ownership bucket = \"unknown\".",
+					"minItems": 1,
+					"maxItems": 10,
+					"type": "array",
+					"items": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 253
+					}
+				},
+				"brand": {
+					"description": "Brand seed apex; discovers the portfolio, derives ownership buckets, then ranks the top candidates.",
 					"type": "string",
 					"minLength": 1,
-					"maxLength": 200,
-					"description": "Microsoft Entra tenant ID (GUID or domain)."
+					"maxLength": 253
 				},
-				"user_principal_name": {
-					"description": "Filter to a specific user (UPN). Omit for all users.",
-					"type": "string",
-					"maxLength": 254
-				},
-				"failures_only": {
-					"description": "When true, return only failed sign-ins.",
+				"force_refresh": {
+					"description": "Skip cache.",
 					"type": "boolean"
 				},
-				"since_hours": {
-					"description": "Lookback window in hours (default: 24, max: 720).",
-					"type": "integer",
-					"minimum": 1,
-					"maximum": 720
+				"format": {
+					"description": "compact: less text",
+					"type": "string",
+					"enum": [
+						"full",
+						"compact"
+					]
 				}
 			},
-			"required": [
-				"ms_tenant_id"
-			]
-		}
-	},
-	{
-		"name": "query_ual",
-		"description": "Query the Microsoft 365 Unified Audit Log for a tenant. Optionally filter by operation type, user, or lookback window. Requires m365Proxy service binding; returns { unprovisioned: true } when absent. A `representative: true` field in the response marks sample (non-live) data until live Graph reads land.",
-		"inputSchema": {
-			"type": "object",
-			"properties": {
-				"ms_tenant_id": {
-					"type": "string",
-					"minLength": 1,
-					"maxLength": 200,
-					"description": "Microsoft Entra tenant ID (GUID or domain)."
-				},
-				"operation": {
-					"description": "Filter to a specific Unified Audit Log operation (e.g., \"MailItemsAccessed\").",
-					"type": "string",
-					"maxLength": 200
-				},
-				"user_principal_name": {
-					"description": "Filter to a specific user (UPN). Omit for all users.",
-					"type": "string",
-					"maxLength": 254
-				},
-				"since_hours": {
-					"description": "Lookback window in hours (default: 24, max: 720).",
-					"type": "integer",
-					"minimum": 1,
-					"maximum": 720
-				}
-			},
-			"required": [
-				"ms_tenant_id"
-			]
+			"additionalProperties": false
 		}
 	},
 	{
@@ -2471,14 +2747,14 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 					"type": "string",
 					"minLength": 1,
 					"maxLength": 253,
-					"description": "Domain to check (e.g., example.com)"
+					"description": "e.g. example.com"
 				},
 				"force_refresh": {
-					"description": "Bypass cache and run a fresh check. Useful after DNS changes.",
+					"description": "Skip cache.",
 					"type": "boolean"
 				},
 				"format": {
-					"description": "Output verbosity. Auto-detected if omitted.",
+					"description": "compact: less text",
 					"type": "string",
 					"enum": [
 						"full",
@@ -2488,12 +2764,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 			},
 			"required": [
 				"domain"
-			]
+			],
+			"additionalProperties": false
 		}
 	},
 	{
 		"name": "register_brand_audit_watch",
-		"description": "Creates a recurring brand-audit watch for a domain on a daily/weekly/monthly cadence. Each run enqueues a fresh brand_audit_batch_start and (when a webhook is configured) POSTs a diff webhook on classification drift. Returns the new watchId. Owner-scoped; per-principal cap of 20 active watches.",
+		"description": "Creates a recurring brand-audit watch for a domain on a daily/weekly/monthly cadence. Each run uses the monthly brand audit budget and (with a webhook set) POSTs a diff webhook on classification drift. Returns the new watchId. Owner-scoped; at most 20 active watches per person or sign-in organization.",
 		"inputSchema": {
 			"type": "object",
 			"properties": {
@@ -2513,16 +2790,25 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 					"description": "Recurrence interval."
 				},
 				"webhook_url": {
-					"description": "Optional webhook URL — POSTed on classification drift. Re-validated for SSRF at both register and delivery time.",
+					"description": "Optional webhook URL, POSTed on classification drift. SSRF-validated at register and delivery.",
 					"type": "string",
 					"maxLength": 2048,
 					"format": "uri"
+				},
+				"format": {
+					"description": "compact: less text",
+					"type": "string",
+					"enum": [
+						"full",
+						"compact"
+					]
 				}
 			},
 			"required": [
 				"domain",
 				"interval"
-			]
+			],
+			"additionalProperties": false
 		}
 	},
 	{
@@ -2535,14 +2821,14 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 					"type": "string",
 					"minLength": 1,
 					"maxLength": 253,
-					"description": "Domain to check (e.g., example.com)"
+					"description": "e.g. example.com"
 				},
 				"force_refresh": {
-					"description": "Bypass cache and run a fresh check. Useful after DNS changes.",
+					"description": "Skip cache.",
 					"type": "boolean"
 				},
 				"format": {
-					"description": "Output verbosity. Auto-detected if omitted.",
+					"description": "compact: less text",
 					"type": "string",
 					"enum": [
 						"full",
@@ -2552,26 +2838,30 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 			},
 			"required": [
 				"domain"
-			]
+			],
+			"additionalProperties": false
 		}
 	},
 	{
 		"name": "scan_buckets_findings",
-		"description": "Retrieve findings from a completed cloud-bucket discovery scan. Operator-deploy only; degrades to info when unprovisioned. Optionally scoped to a specific scanId, target, and provider list; omit scanId to retrieve the most recent findings.",
+		"description": "Retrieve findings from a completed cloud-bucket discovery scan by scanId. Operator-deploy only; degrades to info when unprovisioned. The scanId is required so reads can be owner-scoped; target and provider filters are optional.",
 		"inputSchema": {
 			"type": "object",
 			"properties": {
 				"scanId": {
 					"type": "string",
 					"minLength": 1,
-					"maxLength": 128
+					"maxLength": 128,
+					"description": "Scan ID returned by scan_buckets_start."
 				},
 				"target": {
+					"description": "Restrict findings to this domain. All scanned targets if omitted.",
 					"type": "string",
 					"minLength": 1,
 					"maxLength": 253
 				},
 				"providers": {
+					"description": "Restrict findings to these cloud providers (max 8). All providers if omitted.",
 					"maxItems": 8,
 					"type": "array",
 					"items": {
@@ -2580,21 +2870,26 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 					}
 				}
 			},
+			"required": [
+				"scanId"
+			],
 			"additionalProperties": false
 		}
 	},
 	{
 		"name": "scan_buckets_start",
-		"description": "Start an async cloud-bucket discovery scan for a target domain. Operator-deploy only; degrades to info when unprovisioned. Returns a scanId immediately — poll progress with scan_buckets_status and retrieve results with scan_buckets_findings.",
+		"description": "Start an async cloud-bucket discovery scan for a target domain. Operator-deploy only; targets must be on the recon watchlist; degrades to info when unprovisioned. Returns a scanId (valid 24h) — poll progress with scan_buckets_status and retrieve results with scan_buckets_findings.",
 		"inputSchema": {
 			"type": "object",
 			"properties": {
 				"target": {
 					"type": "string",
 					"minLength": 1,
-					"maxLength": 253
+					"maxLength": 253,
+					"description": "Domain whose cloud buckets to discover (e.g. example.com)."
 				},
 				"providers": {
+					"description": "Cloud providers to scan (max 8, e.g. aws, gcp, azure). All providers if omitted.",
 					"maxItems": 8,
 					"type": "array",
 					"items": {
@@ -2611,14 +2906,15 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 	},
 	{
 		"name": "scan_buckets_status",
-		"description": "Poll the status of a cloud-bucket discovery scan by scanId. Operator-deploy only; degrades to info when unprovisioned. Returns scan status (running | completed | failed) and progress metadata.",
+		"description": "Poll the status of a cloud-bucket discovery scan by scanId from scan_buckets_start. Operator-deploy only; degrades to info when unprovisioned. Returns scan status (running | completed | failed) and progress metadata.",
 		"inputSchema": {
 			"type": "object",
 			"properties": {
 				"scanId": {
 					"type": "string",
 					"minLength": 1,
-					"maxLength": 128
+					"maxLength": 128,
+					"description": "Scan ID returned by scan_buckets_start."
 				}
 			},
 			"required": [
@@ -2629,7 +2925,7 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 	},
 	{
 		"name": "scan_domain",
-		"description": "Run a full DNS and email security audit for a single domain. Aggregates every scan-included check in parallel (SPF, DKIM, DMARC, DNSSEC, TLS/SSL, MTA-STS, CAA, BIMI, subdomain takeover, and more) and returns an overall security score, letter grade (A–F), maturity stage, and prioritized findings. Use for a comprehensive single-domain audit, to get a domain's overall security grade, or to assess email security maturity.",
+		"description": "Run a full DNS and email security audit for one domain across every scan-included check (SPF, DKIM, DMARC, DNSSEC and more); returns an overall score, NIST-aligned letter grade (A+ to F), maturity stage and prioritized findings. Use for a comprehensive audit, overall grade or email security maturity level. Cite scoringConfigHash with a score; model and engine versions are not comparable.",
 		"inputSchema": {
 			"type": "object",
 			"properties": {
@@ -2637,7 +2933,7 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 					"type": "string",
 					"minLength": 1,
 					"maxLength": 253,
-					"description": "Domain to check (e.g., example.com)"
+					"description": "e.g. example.com"
 				},
 				"profile": {
 					"description": "Scoring profile. Default \"auto\" detects.",
@@ -2653,11 +2949,11 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 					]
 				},
 				"force_refresh": {
-					"description": "Bypass cache and run a fresh scan. Useful after DNS changes.",
+					"description": "Skip cache.",
 					"type": "boolean"
 				},
 				"format": {
-					"description": "Output verbosity. Auto-detected if omitted.",
+					"description": "compact: less text",
 					"type": "string",
 					"enum": [
 						"full",
@@ -2667,7 +2963,39 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 			},
 			"required": [
 				"domain"
-			]
+			],
+			"additionalProperties": false
+		}
+	},
+	{
+		"name": "sge_quickscan",
+		"description": "Check whether ONE domain meets the New Zealand Secure Government Email (SGE) requirements due October 2026. Reports seven controls (DMARC p=reject, SPF -all, DKIM, SMTP transport TLS, MTA-STS enforce, TLS-RPT, sub-domain coverage) as satisfied, not satisfied or NOT MEASURED, with evidence. A DNS-only result tops out at INDETERMINATE, which is not a pass. Not map_compliance (NIST/PCI/SOC 2/CIS).",
+		"inputSchema": {
+			"type": "object",
+			"properties": {
+				"domain": {
+					"type": "string",
+					"minLength": 1,
+					"maxLength": 253,
+					"description": "e.g. example.com"
+				},
+				"force_refresh": {
+					"description": "Skip cache.",
+					"type": "boolean"
+				},
+				"format": {
+					"description": "compact: less text",
+					"type": "string",
+					"enum": [
+						"full",
+						"compact"
+					]
+				}
+			},
+			"required": [
+				"domain"
+			],
+			"additionalProperties": false
 		}
 	},
 	{
@@ -2680,14 +3008,14 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 					"type": "string",
 					"minLength": 1,
 					"maxLength": 253,
-					"description": "Domain to check (e.g., example.com)"
+					"description": "e.g. example.com"
 				},
 				"force_refresh": {
-					"description": "Bypass cache and run a fresh check. Useful after DNS changes.",
+					"description": "Skip cache.",
 					"type": "boolean"
 				},
 				"format": {
-					"description": "Output verbosity. Auto-detected if omitted.",
+					"description": "compact: less text",
 					"type": "string",
 					"enum": [
 						"full",
@@ -2697,7 +3025,8 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 			},
 			"required": [
 				"domain"
-			]
+			],
+			"additionalProperties": false
 		}
 	},
 	{
@@ -2736,7 +3065,7 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 					"maxLength": 1000
 				},
 				"format": {
-					"description": "Output verbosity. Auto-detected if omitted.",
+					"description": "compact: less text",
 					"type": "string",
 					"enum": [
 						"full",
@@ -2747,7 +3076,8 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 			"required": [
 				"domain",
 				"check"
-			]
+			],
+			"additionalProperties": false
 		}
 	}
 ];

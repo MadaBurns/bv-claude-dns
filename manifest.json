@@ -2,7 +2,7 @@
 	"manifest_version": "0.3",
 	"name": "blackveil-dns",
 	"version": "2.9.1",
-	"description": "DNS & email security scanner — 78 tools for SPF, DMARC, DKIM, DNSSEC, SSL, CAA, MTA-STS, and more. Powered by Blackveil Security.",
+	"description": "DNS & email security scanner — 83 tools for SPF, DMARC, DKIM, DNSSEC, SSL, CAA, MTA-STS, and more. Powered by Blackveil Security.",
 	"author": {
 		"name": "BLACKVEIL Security",
 		"url": "https://blackveilsecurity.com"
@@ -16,19 +16,27 @@
 	"tools": [
 		{
 			"name": "analyze_drift",
-			"description": "Measure whether a domain's DNS security posture improved or regressed by comparing the current state against a prior scan snapshot. Returns a drift classification (improving/stable/regressing/mixed), score delta, and lists of improvements and regressions. Use to answer \"did our security score improve or regress since last time?\" — distinct from compare_baseline which checks compliance against a fixed policy (not improvement over time)."
-		},
-		{
-			"name": "assess_coverage",
-			"description": "Assess Conditional Access coverage gaps for a Microsoft Entra tenant — identifies users and apps not protected by any enforced policy. Requires m365Proxy service binding; returns { unprovisioned: true } when absent. A `representative: true` field in the response marks sample (non-live) data until live Graph reads land."
+			"description": "Measure whether a domain's DNS security posture improved or regressed versus a prior scan snapshot: drift classification (improving/stable/regressing/mixed), score delta, improvements and regressions. Use for \"did our score improve or regress since last time?\"; \"cached\" only reaches 5 minutes; pass saved scan JSON for longer. Not compare_baseline."
 		},
 		{
 			"name": "assess_spoofability",
-			"description": "Compute a composite email spoofability risk score (0–100, higher = more spoofable) by combining SPF trust surface, DMARC enforcement, and DKIM coverage. Returns a risk level (minimal→critical), per-control sub-scores, and plain-language summary of how easy it would be to spoof email from the domain. Use when asked how easy it is to spoof email from a domain, or for a composite email spoofing risk score."
+			"description": "Compute a composite email spoofability risk score (0-100, higher = more spoofable) from SPF trust surface, DMARC enforcement and DKIM coverage. Returns a risk level (minimal to critical), per-control sub-scores and a plain-language summary. Use when asked how easy it is to spoof email from a domain, or for a composite spoofing risk score."
 		},
 		{
 			"name": "batch_scan",
-			"description": "Bulk-scan up to 10 domains in parallel. Runs a full security audit on each domain in the list and returns score, letter grade, and finding counts per domain. Use when you want to audit multiple domains at once or do a bulk scan of several domains simultaneously — distinct from compare_domains which does a side-by-side analysis of 2–5 domains."
+			"description": "Bulk-scan up to 10 domains in parallel with a full security audit each; returns score, NIST-aligned letter grade (A+ to F) and finding counts per domain. Use to audit several domains at once; batch_scan_start runs it as an async job; compare_domains compares 2-5 side by side. scoringModelVersion (policy) is independent of dnsChecksPackageVersion (engine); cite scoringConfigHash with scores."
+		},
+		{
+			"name": "batch_scan_findings",
+			"description": "Fetch per-domain results of a batch_scan_start job by job_id once status is completed. Owner-scoped; kept until expiresAt (7 days)."
+		},
+		{
+			"name": "batch_scan_start",
+			"description": "Async form of batch_scan (1-10 domains) for clients with short call timeouts. Returns jobId: poll batch_scan_status with it as job_id, then batch_scan_findings (kept 7 days). idempotency_key: any stable string you choose; replaying it with the same domains returns the same job."
+		},
+		{
+			"name": "batch_scan_status",
+			"description": "Poll a batch_scan_start job by job_id: queued, running, completed or failed, plus any error or unscanned domains. Owner-scoped: other callers get not found."
 		},
 		{
 			"name": "brand_audit_batch_start",
@@ -36,11 +44,11 @@
 		},
 		{
 			"name": "brand_audit_get_report",
-			"description": "Fetch the result JSON for a completed brand audit. With `target` set, returns the per-target CheckResult; without, returns the audit-level aggregate. Returns notReady when polling an in-flight audit. When a rendered PDF sidecar exists and the R2 binding is configured, metadata includes a signed PDF URL; completed targets without a PDF URL include pdfPending so callers can poll again."
+			"description": "Fetch the result JSON of a completed brand audit: the per-target CheckResult when `target` is set, else the audit-level aggregate; returns notReady while in flight. When a PDF sidecar exists, metadata includes pdfUrl, an authenticated /reports/ download link (same bearer credential). Targets whose PDF is still rendering include pdfPending, so poll again."
 		},
 		{
 			"name": "brand_audit_single",
-			"description": "Run a full brand audit on a single target with optional standard/deep discovery depth, brand aliases, and caller-supplied candidate domains. Discovers brand-related domains, looks up registrar + registrant for each candidate, and classifies each into consolidated, real registrar-sprawl shadowIt, authorized vendor dependency, indeterminate, or impersonation relationships. Gated tier-wide by monthly BRAND_AUDIT_QUOTAS (free/agent=0, developer=50, partner=200, enterprise=500, owner=unlimited)."
+			"description": "Run a full brand audit on one target (optional standard/deep depth, brand aliases, candidate domains). Discovers brand-related domains, looks up registrar and registrant, and classifies each as consolidated, shadowIt, authorized vendor, indeterminate or impersonation. Gated by monthly BRAND_AUDIT_QUOTAS (free/agent=0, developer=50, partner=200, enterprise=500, owner=unlimited)."
 		},
 		{
 			"name": "brand_audit_status",
@@ -48,43 +56,43 @@
 		},
 		{
 			"name": "check_agent_discovery",
-			"description": "Assess the security posture of IETF BANDAID agent-discovery records (draft-mozleywilliams-dnsop-dnsaid). Detects SVCB agent records under _agents/_index._{protocol}._agents, reports whether the discovery zone is DNSSEC-anchored (unsigned = spoofable agent endpoints), evaluates DANE/TLSA binding trust (RFC 6698 §10.1), and checks capability-document integrity (cap / cap-sha256). Read-only; uses Private-Use SVCB param code points pending IANA assignment."
+			"description": "Assess IETF BANDAID agent-discovery DNS records: finds SVCB agent records under _agents, reports whether the discovery zone is DNSSEC-anchored (unsigned means spoofable endpoints), evaluates DANE/TLSA binding trust and checks capability-document integrity (cap / cap-sha256). Read-only; uses Private-Use SVCB param code points pending IANA assignment."
 		},
 		{
 			"name": "check_authoritative_dns_infra",
-			"description": "Check authoritative DNS infrastructure posture for a hostname. Uses BV_INFRA_PROBE when available for raw DNS, routing, RPKI, and vantage-point evidence."
+			"description": "Measure a hostname's authoritative DNS posture by querying its nameservers directly over TCP/53 from one vantage: reachability, AA flag, recursion exposure, SOA serial consistency, DNSKEY/RRSIG presence (not validation), IPv4/IPv6 parity. Authenticated callers also get a zone-transfer refusal test (no zone data retrieved) and CHAOS disclosure. UDP, BGP, RPKI, anycast not measured."
 		},
 		{
 			"name": "check_bimi",
-			"description": "Check the BIMI brand-logo record at default._bimi.<domain>. Validates the logo URL (l=) and VMC certificate evidence (a=), and verifies the DMARC enforcement prerequisite (p=quarantine/reject) that mail clients require before displaying a BIMI logo. Returns findings for a missing/malformed record or unmet prerequisites. Use to assess brand-indicator readiness in inboxes. Part of the scan_domain audit."
+			"description": "Check the BIMI record at default._bimi.<domain>: validates the logo URL (l=), the presence of mark-certificate authority evidence (a=; a bare URL, so VMC vs CMC is not determined), and the DMARC enforcement prerequisite (p=quarantine/reject) mail clients require. Use to assess brand-logo readiness in inboxes. Part of scan_domain."
 		},
 		{
 			"name": "check_caa",
-			"description": "Look up CAA records for a domain. Shows which Certificate Authorities are authorized to issue certificates. Part of the scan_domain audit."
+			"description": "Look up CAA records for a domain. Shows which Certificate Authorities are authorized to issue certificates. Part of scan_domain."
 		},
 		{
 			"name": "check_dane",
-			"description": "Check DANE/TLSA certificate pinning for SMTP at port 25. Resolves the domain's MX hosts and looks up TLSA records at _25._tcp.<mx-host>, verifying whether SMTP mail-server certificates are bound in DNS (DNSSEC-backed protection against CA misissuance and MITM on inbound mail). Use when asked if SMTP connections are protected by DANE/TLSA pinning. For HTTPS DANE at port 443, use check_dane_https instead. Part of the scan_domain audit."
+			"description": "Check DANE/TLSA pinning for SMTP: looks up TLSA records at _25._tcp.<mx-host> for each MX and validates their fields and DNSSEC backing. Records are reported present but UNVERIFIED: there is no port-25 certificate probe, so a pin is never compared to the certificate actually served. Use for SMTP DANE; use check_dane_https for port 443. Part of scan_domain."
 		},
 		{
 			"name": "check_dane_https",
-			"description": "Verify DANE certificate pinning for HTTPS connections. Looks up TLSA records at _443._tcp.{domain} (port 443) to confirm the web certificate is pinned in DNS. Distinct from check_dane which covers SMTP at port 25. Part of the scan_domain audit."
+			"description": "Verify DANE/TLSA pinning for HTTPS (port 443): looks up TLSA records at _443._tcp.<domain> and validates fields and DNSSEC backing. Reported present but UNVERIFIED in every deployment: comparison with the served certificate is withdrawn (the probe cannot observe the origin certificate), so a stale pin is NOT detected. Use check_dane for SMTP. Part of scan_domain."
 		},
 		{
 			"name": "check_dkim",
-			"description": "Look up DKIM records for a domain. Probes common selectors, validates the signing algorithm used for outgoing email (RSA-1024/2048, Ed25519), and reports key strength. Use to verify that outbound email signatures are cryptographically sound. Part of the scan_domain audit."
+			"description": "Look up DKIM records for a domain. Probes common selectors, validates the signing algorithm used for outgoing email (RSA-1024/2048, Ed25519), and reports key strength. Use to verify that outbound email signatures are cryptographically sound. Part of scan_domain."
 		},
 		{
 			"name": "check_dmarc",
-			"description": "Look up and validate the DMARC record for a domain. Shows the enforcement level (none/quarantine/reject), alignment mode (strict/relaxed), and aggregate/forensic reporting destinations. Use to determine a domain's DMARC enforcement level, whether it sends aggregate reports, or if it is protected against email impersonation — distinct from check_shadow_domains (which checks TLD variants) and assess_spoofability (composite score). Part of the scan_domain audit."
+			"description": "Look up and validate a domain's DMARC record: enforcement level (none/quarantine/reject), alignment mode, and aggregate/forensic reporting destinations. Use to find a domain's DMARC enforcement, whether it sends aggregate reports, or whether it is protected against email impersonation; not check_shadow_domains (TLD variants) or assess_spoofability (composite score). Part of scan_domain."
 		},
 		{
 			"name": "check_dnskey_strength",
-			"description": "Audit the cryptographic strength of DNSKEY signing algorithms used for DNSSEC. Reports which algorithm is used for DNSSEC signing keys (RSA/SHA-1, RSA/SHA-256, ECDSA P-256, Ed25519, etc.), flags deprecated algorithms (RSA/SHA-1, DSA), independent of whether the DNSSEC chain validates. Use when asked what algorithm is used for DNSSEC signing keys, or if deprecated DNSKEY algorithms are in use. Part of the scan_domain audit."
+			"description": "Audit DNSKEY signing algorithms used for DNSSEC: reports the algorithm in use (RSA/SHA-1, RSA/SHA-256, ECDSA P-256, Ed25519, etc.) and flags deprecated ones (RSA/SHA-1, DSA), independent of whether the chain validates. Use when asked which algorithm signs DNSSEC keys or if deprecated DNSKEY algorithms are in use. Part of scan_domain."
 		},
 		{
 			"name": "check_dnssec",
-			"description": "Check DNSSEC status for a domain. Verifies whether DNS is tamper-proof and protected against cache poisoning and DNS spoofing attacks by validating DNSKEY and DS records. Reports whether DNSSEC is enabled and validating. Part of the scan_domain audit."
+			"description": "Check DNSSEC status for a domain. Verifies whether DNS is tamper-proof and protected against cache poisoning and DNS spoofing attacks by validating DNSKEY and DS records. Reports whether DNSSEC is enabled and validating. Part of scan_domain."
 		},
 		{
 			"name": "check_dnssec_chain",
@@ -96,87 +104,87 @@
 		},
 		{
 			"name": "check_http_security",
-			"description": "Audit a domain's browser-facing HTTP security headers over HTTPS. Inspects Content-Security-Policy (flagging unsafe-inline/unsafe-eval/wildcards), X-Frame-Options, X-Content-Type-Options, Referrer-Policy, Permissions-Policy, and the cross-origin isolation headers (COOP/COEP/CORP), and detects CDN/WAF interception. Returns per-header findings for missing or weak protections against XSS, clickjacking, and cross-origin attacks. Part of the scan_domain audit."
+			"description": "Audit browser-facing HTTP security headers over HTTPS: Content-Security-Policy (unsafe-inline/unsafe-eval/wildcards), X-Frame-Options, X-Content-Type-Options, Referrer-Policy, Permissions-Policy and COOP/COEP/CORP; also detects CDN/WAF interception. Returns per-header findings for missing or weak protection against XSS, clickjacking and cross-origin attacks. Part of scan_domain."
+		},
+		{
+			"name": "check_llms_txt",
+			"description": "Inspect a domain's /llms.txt and /llms-full.txt for links and install commands an AI agent could inherit. Sweeps external link hosts for dangling CNAMEs and deprovisioned-service fingerprints (evidence, not proof it is claimable) and checks npm/PyPI install package names for unregistered names and OSV malicious-package advisories. Detection only, not scored; notAssessed lists unmeasured items."
 		},
 		{
 			"name": "check_lookalikes",
-			"description": "Detect active typosquat and lookalike/homoglyph domains that impersonate your brand and could be used in phishing. Identifies character-substitution and visual-confusion domains registered by attackers. Distinct from check_shadow_domains (TLD variants with auth gaps) and discover_brand_domains (legitimate brand portfolio)."
+			"description": "Find active typosquat, lookalike and homoglyph domains that could be used for phishing against your brand. Check DNS and mail activity and assess ownership. Similarity alone does not establish impersonation. Distinct from check_shadow_domains (TLD variants with auth gaps) and discover_brand_domains (legitimate brand portfolio)."
 		},
 		{
 			"name": "check_mta_sts",
-			"description": "Check whether a domain enforces SMTP TLS for inbound mail via MTA-STS, protecting against downgrade attacks. Queries _mta-sts.<domain> and fetches the policy file, reports mode (enforce/testing/none) and MX coverage. Use to verify whether inbound SMTP is protected against TLS downgrade or MITM — distinct from check_dane which uses TLSA pinning. Part of the scan_domain audit."
+			"description": "Check whether a domain enforces SMTP TLS for inbound mail via MTA-STS, protecting against downgrade attacks. Queries _mta-sts.<domain> and fetches the policy file, reports mode (enforce/testing/none) and MX coverage. Use to verify whether inbound SMTP is protected against TLS downgrade or MITM — distinct from check_dane which uses TLSA pinning. Part of scan_domain."
 		},
 		{
 			"name": "check_mx",
-			"description": "Look up MX records for a domain. Identifies which mail servers receive inbound email for the domain and which email hosting provider is used (Google Workspace, Microsoft 365, Proofpoint, etc.). Use when asked which email provider hosts inbound mail for a domain, or to see MX record configuration. Part of the scan_domain audit."
+			"description": "Look up MX records for a domain. Identifies which mail servers receive inbound email for the domain and which email hosting provider is used (Google Workspace, Microsoft 365, Proofpoint, etc.). Use when asked which email provider hosts inbound mail for a domain, or to see MX record configuration. Part of scan_domain."
 		},
 		{
 			"name": "check_mx_reputation",
-			"description": "Check whether the mail server (MX) IP addresses are listed on spam blocklists (Spamhaus, Barracuda, SORBS, and other RBLs). Also verifies reverse DNS for MX hosts. Use when you want to know if your mail server IP is blacklisted, or if your MX is on any blocklist — distinct from check_rbl which checks a specific IP directly."
+			"description": "Check whether a domain's mail server (MX) IPs are on spam blocklists: for up to 3 MX hosts, queries SpamCop and Barracuda (not Spamhaus ZEN) and verifies reverse DNS (PTR/FCrDNS) per host. Use to ask if your mail server IP is blacklisted. check_rbl takes the same domain and queries more RBLs (6), without PTR."
 		},
 		{
 			"name": "check_ns",
-			"description": "Look up NS (nameserver) records for a domain. Identifies the DNS nameserver provider (Cloudflare, Route53, NS1, etc.) and shows delegation and redundancy. Use to find out which authoritative nameserver or DNS hosting service is used for a domain. Part of the scan_domain audit."
+			"description": "Audit a domain’s nameserver delegation and redundancy. Identifies the DNS hosting provider and, when the infrastructure probe is available, directly compares parent and child NS sets, verifies authoritative AA responses, and checks required glue addresses. Use to detect stale registrar delegations, lame nameservers, and intermittent resolution risk. Part of scan_domain."
 		},
 		{
 			"name": "check_nsec_walkability",
-			"description": "Assess zone walkability risk by analyzing NSEC3PARAM configuration. Detects plain NSEC zones, weak NSEC3 parameters, and opt-out flags."
+			"description": "Assess zone walkability risk by analyzing NSEC3PARAM configuration. Detects plain NSEC zones, weak NSEC3 parameters, and opt-out flags. Use to ask if zone names can be enumerated; other DNSSEC tools cover status, chain and keys."
 		},
 		{
 			"name": "check_ptr",
-			"description": "Verify forward-confirmed reverse DNS (PTR/FCrDNS) for mail servers. Part of the scan_domain audit."
+			"description": "Verify forward-confirmed reverse DNS (PTR/FCrDNS) for mail servers. Part of scan_domain."
 		},
 		{
 			"name": "check_rbl",
-			"description": "Check MX server IP reputation against 7 DNS-based Real-time Blocklists (SpamCop, UCEProtect, Mailspike, Barracuda, PSBL, SORBS). Resolves MX hosts to IPs first."
-		},
-		{
-			"name": "check_realtime_threat_feed",
-			"description": "Check a domain against BlackVeil real-time threat intelligence (curated intel-gateway feed). Distinct from DNSBL checks. Operator-deploy only; degrades to info when unprovisioned."
+			"description": "Check a domain's mail server IP against 6 DNS blocklists (SpamCop, UCEProtect L1/L2, Mailspike, Barracuda, PSBL): takes a domain, resolves its MX hosts (else A records) to IPv4s. More lists than check_mx_reputation, which adds rDNS checks."
 		},
 		{
 			"name": "check_resolver_consistency",
-			"description": "Check DNS consistency across 4 public resolvers."
+			"description": "Check DNS consistency across 4 public resolvers (Cloudflare, Google, Quad9, OpenDNS) for A/AAAA/MX/TXT/NS or one record_type. Use when answers differ by resolver."
 		},
 		{
 			"name": "check_root_server_set",
-			"description": "Check the DNS root server set against official root hints, root glue, delegation, serial, and DNSKEY cross-root evidence."
+			"description": "Query a rotating sample of 3 root servers per call and compare the priming NS set, glue, SOA serials, and cross-root consistency against the embedded official root hints. Uses the live infra probe when available; without it, returns the embedded hints as reference data only."
 		},
 		{
 			"name": "check_shadow_domains",
-			"description": "Find alternate TLD variants of a domain (e.g. example.net, example.co) that have weak or missing email authentication and could be used to spoof email. Use when asked about TLD variants with email auth gaps — distinct from check_lookalikes which detects typosquat/homoglyph impersonation domains."
+			"description": "Find alternate TLD variants of a domain (e.g. example.net, example.co) that have weak or missing email authentication and could be used to spoof email. Use when asked about TLD variants with email auth gaps — distinct from check_lookalikes which checks typosquats and homoglyphs."
 		},
 		{
 			"name": "check_spf",
-			"description": "Look up and validate the SPF record for a domain. Lists all IP addresses and third-party senders authorised to send email on behalf of the domain, flags syntax errors, and shows the trust surface (which mail servers are whitelisted). Use when you need to know who is permitted to send email as a domain. Part of the scan_domain audit."
+			"description": "Look up and validate the SPF record for a domain. Lists the third-party senders authorised to send email on behalf of the domain, flags syntax errors and broad ranges of IP addresses, and shows the trust surface (which mail servers are whitelisted). Use to learn who is permitted to send email as a domain. Part of scan_domain."
 		},
 		{
 			"name": "check_srv",
-			"description": "Map a domain's DNS-visible service footprint by probing ~16 common SRV record prefixes (email, calendar, messaging, web, directory) in parallel. Returns discovered services and flags insecure service advertisements — e.g. plaintext IMAP/POP3 without an encrypted variant. Use when asked to map DNS-visible services or flag insecure service advertisements."
+			"description": "Map a domain's DNS-visible service footprint by probing 19 common SRV prefixes (email, calendar, messaging, directory, web) in parallel; returns discovered services and flags insecure advertisements such as plaintext IMAP/POP3/LDAP with no encrypted variant. No match among probed prefixes is not proof the domain has no services. Use to map DNS-visible services."
 		},
 		{
 			"name": "check_ssl",
-			"description": "Check the SSL/TLS certificate for a domain. Shows the issuer (Certificate Authority), expiry date (when the certificate expires), supported protocol versions (TLS 1.2/1.3), and HTTPS configuration. Use to verify certificate validity and who issued it. Part of the scan_domain audit."
+			"description": "Check HTTPS/TLS posture: reachability, HSTS, HTTP-to-HTTPS redirect, and certificate issuer, expiry and SAN count from CT logs (the latest LOGGED certificate, which may differ from the one served). servedCertificate gives the issuer and expiry of the one actually SERVED on port 443, or not_assessed with a reason. TLS versions and cipher suites are not assessed. Part of scan_domain."
 		},
 		{
 			"name": "check_subdomailing",
-			"description": "Detect SubdoMailing risk: analyzes the SPF include chain for dangling or hijackable subdomains that could let an attacker send email as the domain. Use when you want to know if an SPF include chain can be hijacked through a dangling domain, or to detect subdomain mailing risk hidden in SPF includes. Part of the scan_domain audit."
+			"description": "Detect SubdoMailing risk: analyzes the SPF include chain for dangling or hijackable subdomains that could let an attacker send email as the domain. Use when you want to know if an SPF include chain can be hijacked through a dangling domain, or to detect subdomain mailing risk hidden in SPF includes. Part of scan_domain."
 		},
 		{
 			"name": "check_subdomain_takeover",
-			"description": "Sweep subdomains for dangling CNAMEs pointing to deprovisioned cloud services that could be claimed by an attacker (subdomain takeover vulnerabilities). Detects 16 provider families (AWS S3/CloudFront, Azure Front Door/CDN/Blob/App Service, GCP Cloud Storage, Heroku, GitHub Pages, Vercel, Firebase, Shopify, etc.). Use when asked if subdomains are pointing to deprovisioned cloud services. Pair with discover_subdomains for full inventory."
+			"description": "Sweep subdomains for dangling CNAMEs pointing at deprovisioned cloud services an attacker could claim (subdomain takeover); covers ~30 provider families such as AWS S3/CloudFront, Azure, GCP Storage, Heroku, GitHub Pages, Vercel and Firebase. Use when asked if subdomains point to deprovisioned services. Pair with discover_subdomains to widen candidates (it returns a CT sample)."
 		},
 		{
 			"name": "check_svcb_https",
-			"description": "Validate HTTPS/SVCB records (RFC 9460) for modern transport capability advertisement. Part of the scan_domain audit."
+			"description": "Validate HTTPS/SVCB records (RFC 9460) for modern transport capability advertisement. Part of scan_domain."
 		},
 		{
 			"name": "check_tlsrpt",
-			"description": "Check whether a domain has SMTP TLS Reporting (TLS-RPT) configured. Queries _smtp._tls.<domain> for the v=TLSRPTv1 record and validates its reporting destination (rua= mailto:/https:), flagging a missing record, duplicate records, or an invalid/absent reporting URI. Complements MTA-STS by giving visibility into TLS delivery failures. Part of the scan_domain audit."
+			"description": "Check whether a domain has SMTP TLS Reporting (TLS-RPT) configured. Queries _smtp._tls.<domain> for the v=TLSRPTv1 record and validates its reporting destination (rua= mailto:/https:), flagging a missing record, duplicate records, or an invalid/absent reporting URI. Complements MTA-STS by giving visibility into TLS delivery failures. Part of scan_domain."
 		},
 		{
 			"name": "check_txt_hygiene",
-			"description": "Audit TXT records for stale entries and SaaS exposure."
+			"description": "Audit a domain's TXT records for stale entries and SaaS exposure (old verifications, clutter, misplaced DMARC). Use for TXT cleanup; check_zone_hygiene covers subdomains and SOA."
 		},
 		{
 			"name": "check_zone_hygiene",
@@ -189,6 +197,14 @@
 		{
 			"name": "compare_domains",
 			"description": "Side-by-side security comparison of 2–5 domains. Shows relative scores, category gaps, and unique weaknesses for each domain. Use when comparing your security posture against a competitor, or doing a head-to-head comparison between multiple domains."
+		},
+		{
+			"name": "correlate_certificates",
+			"description": "Compare a domain with up to 4 others on three certificate signals from the owned CT index: shared certificate serial, sibling certificate spanning both apexes, nearest issue-time gap. Each is observed, absent or not-assessed; not-assessed never means unrelated. Shared-certificate evidence exists only for certificates logged after 7 December 2026."
+		},
+		{
+			"name": "count_cohort_fields",
+			"description": "Counts three scan fields across the domains of finished batch_scan_start jobs: DMARC policy, inbound mail provider and DNSSEC state. Reports each count and its share of the domains where that field was measured, with that denominator stated. Domains that do not exist, could not be scanned or lacked a measurement are counted apart. Reads stored results; scans nothing."
 		},
 		{
 			"name": "cymru_asn",
@@ -208,7 +224,7 @@
 		},
 		{
 			"name": "discover_brand_domains_start",
-			"description": "Start an async brand-domain discovery for the EXACT seed domain provided (the async sibling of discover_brand_domains, which can run ~24s and time out interactive clients). Same args as discover_brand_domains. Returns { auditId, queuedAt, etaSeconds } immediately; poll with discover_brand_domains_status and fetch ranked candidates with discover_brand_domains_findings once complete."
+			"description": "Start an async brand-domain discovery for the EXACT seed domain provided (the async sibling of discover_brand_domains, which can run ~24s and time out interactive clients). Same args as discover_brand_domains. Returns { auditId, queuedAt, etaSeconds }; pass auditId as operationId to discover_brand_domains_status (poll) and discover_brand_domains_findings (ranked candidates)."
 		},
 		{
 			"name": "discover_brand_domains_status",
@@ -216,23 +232,23 @@
 		},
 		{
 			"name": "discover_subdomains",
-			"description": "Find subdomains of a domain using Certificate Transparency logs. Reveals shadow IT, forgotten services, and unauthorized certificate issuance."
+			"description": "Find subdomains via Certificate Transparency logs to reveal shadow IT and forgotten services. Returns a CT SAMPLE, not an asset inventory: counts are a lower bound, hosts without a logged certificate never appear, and a per-source `coverage` record states what was consulted. `countBasis` marks totalSubdomains as `sample` or a cut-recall `floor`; `concreteSubdomains` excludes wildcards."
 		},
 		{
 			"name": "explain_finding",
-			"description": "Explain a finding with impact and remediation."
+			"description": "Explain a finding from scan_domain or a check_* tool: pass its category as checkType, severity as status, detail text as details. Returns explanation, impact, remediation and references."
 		},
 		{
 			"name": "generate",
 			"description": "Generate a DNS/email security remediation artifact. Artifact types: spf_record (build a new SPF record), dmarc_record (create a DMARC policy), dkim_config (DKIM key setup), mta_sts_policy (generate an MTA-STS policy file), fix_plan (prioritized remediation plan for all findings), or rollout_plan (phased DMARC enforcement timeline). Use when asked to generate or create a record or policy."
 		},
 		{
-			"name": "get_benchmark",
-			"description": "Get industry benchmark data: shows what percentile a domain's security score ranks at within its sector or country cohort, the mean score, and the most common DNS security failures across the industry. Use when asked how a score compares to the industry average, what percentile a score is in, or what the most common security failures are in an industry or sector."
+			"name": "get_access_context",
+			"description": "Read the effective authentication context for this request: tier, owner-IP-gate disposition, a keyed pseudonymous principal reference, server version and observation time. Performs no target checks or quota/session/cache/job writes. An unavailable result is not anonymous/free fallback."
 		},
 		{
-			"name": "get_ca_policies",
-			"description": "Retrieve Conditional Access policies for a Microsoft Entra tenant. Requires m365Proxy service binding; returns { unprovisioned: true } when absent. A `representative: true` field in the response marks sample (non-live) data until live Graph reads land."
+			"name": "get_benchmark",
+			"description": "Get benchmark data for one scoring profile (default mail_enabled): score distribution with cumulative percentiles, mean and median, and the most common failing check categories. Takes no domain, sector or country, so it does not rank a domain itself. Use when asked how a score compares to the industry average, what percentile a score falls in, or the most common security failures."
 		},
 		{
 			"name": "get_domain_rank",
@@ -244,7 +260,11 @@
 		},
 		{
 			"name": "list_brand_audit_watches",
-			"description": "Returns the caller's recurring brand-audit watches: watchId, domain, interval, webhook presence, last-run time, and active state. Owner-scoped. Read-only."
+			"description": "Returns the caller's recurring brand-audit watches: watchId, domain, interval, webhook presence, last run with its outcome and auditId, waiting webhook delivery, active state and pause. Owner-scoped. Read-only."
+		},
+		{
+			"name": "list_certificates_issued",
+			"description": "List names on certificates issued for a domain between two dates (since inclusive, until exclusive), from the owned CT index, paged by cursor with no silent cap. The index is forward-only (from 2026-10-17): `window.status` says if the window is covered, and an empty result outside coverage is not looked at, never none issued. Names are not certificates."
 		},
 		{
 			"name": "map_compliance",
@@ -256,39 +276,35 @@
 		},
 		{
 			"name": "osint_investigate_domain_start",
-			"description": "Start an async OSINT investigation for a domain. Operator-deploy only; degrades to info when unprovisioned. Returns an investigationId immediately — poll with osint_investigation_status and retrieve results with osint_investigation_report."
+			"description": "Start an async OSINT investigation for a domain. Operator-deploy only; targets must be on the recon watchlist; degrades to info when unprovisioned. Returns an investigationId (valid 24h) — poll with osint_investigation_status and retrieve results with osint_investigation_report."
 		},
 		{
 			"name": "osint_investigate_email_start",
-			"description": "Start an async OSINT investigation for an email address (breach exposure, account correlation). Owner/enterprise tier only — people-centric OSINT is restricted to prevent misuse. Returns an investigationId immediately — poll with osint_investigation_status and retrieve results with osint_investigation_report."
+			"description": "Start an async OSINT investigation for an email address (breach exposure, account correlation). Owner/enterprise tier only — people-centric OSINT is restricted to prevent misuse. Returns an investigationId (valid 24h) — poll with osint_investigation_status and retrieve results with osint_investigation_report."
 		},
 		{
 			"name": "osint_investigate_infrastructure_start",
-			"description": "Start an async deep-infrastructure OSINT investigation for a query (domain, IP, or org). Operator-deploy only; degrades to info when unprovisioned. Returns an investigationId immediately — poll with osint_investigation_status."
+			"description": "Start an async deep-infrastructure OSINT investigation for a query (domain, IP, or org). Operator-deploy only; targets must be on the recon watchlist; degrades to info when unprovisioned. Returns an investigationId (valid 24h) — poll with osint_investigation_status, then osint_investigation_report."
 		},
 		{
 			"name": "osint_investigate_supply_chain_start",
-			"description": "Start an async supply-chain OSINT investigation for a query. Operator-deploy only; degrades to info when unprovisioned. Returns an investigationId immediately — poll with osint_investigation_status."
+			"description": "Start an async supply-chain OSINT investigation for a query. Operator-deploy only; targets must be on the recon watchlist; degrades to info when unprovisioned. Returns an investigationId (valid 24h) — poll with osint_investigation_status, then osint_investigation_report."
 		},
 		{
 			"name": "osint_investigate_username_start",
-			"description": "Start an async OSINT investigation for a username (cross-platform presence, breach correlation). Owner/enterprise tier only — people-centric OSINT is restricted to prevent misuse. Returns an investigationId immediately — poll with osint_investigation_status and retrieve results with osint_investigation_report."
+			"description": "Start an async OSINT investigation for a username (cross-platform presence, breach correlation). Owner/enterprise tier only — people-centric OSINT is restricted to prevent misuse. Returns an investigationId (valid 24h) — poll with osint_investigation_status and retrieve results with osint_investigation_report."
 		},
 		{
 			"name": "osint_investigation_report",
-			"description": "Retrieve the final report of a completed OSINT investigation by investigationId. Operator-deploy only; degrades to info when unprovisioned or not yet complete."
+			"description": "Retrieve the final report of a completed OSINT investigation by investigationId. For a deep_infrastructure or supply_chain investigation the report also composes discover_subdomains for the target (a cached CT sample under `ctDiscovery`, never an inventory). Operator-deploy only; degrades to info when unprovisioned or not yet complete."
 		},
 		{
 			"name": "osint_investigation_status",
-			"description": "Poll the status of an OSINT investigation by investigationId. Operator-deploy only; degrades to info when unprovisioned. Returns current status (running | completed | failed) and progress metadata."
+			"description": "Poll the status of an OSINT investigation by investigationId from an osint_investigate_*_start tool. Operator-deploy only; degrades to info when unprovisioned. Returns current status (running | completed | failed) and progress metadata."
 		},
 		{
-			"name": "query_signins",
-			"description": "Query Microsoft Entra sign-in logs for a tenant. Optionally filter by user principal name, failure status, or lookback window. Requires m365Proxy service binding; returns { unprovisioned: true } when absent. A `representative: true` field in the response marks sample (non-live) data until live Graph reads land."
-		},
-		{
-			"name": "query_ual",
-			"description": "Query the Microsoft 365 Unified Audit Log for a tenant. Optionally filter by operation type, user, or lookback window. Requires m365Proxy service binding; returns { unprovisioned: true } when absent. A `representative: true` field in the response marks sample (non-live) data until live Graph reads land."
+			"name": "prioritize_portfolio_leads",
+			"description": "Rank a brand’s portfolio (or an explicit domain set) into prioritized registrar-partner sales leads by product-gap value × severity. Multi-domain, paid. Reuses map_registrar_products per domain, then ranks. Distinct from map_registrar_products (per-domain product mapping) and batch_scan (raw scores)."
 		},
 		{
 			"name": "rdap_lookup",
@@ -296,7 +312,7 @@
 		},
 		{
 			"name": "register_brand_audit_watch",
-			"description": "Creates a recurring brand-audit watch for a domain on a daily/weekly/monthly cadence. Each run enqueues a fresh brand_audit_batch_start and (when a webhook is configured) POSTs a diff webhook on classification drift. Returns the new watchId. Owner-scoped; per-principal cap of 20 active watches."
+			"description": "Creates a recurring brand-audit watch for a domain on a daily/weekly/monthly cadence. Each run uses the monthly brand audit budget and (with a webhook set) POSTs a diff webhook on classification drift. Returns the new watchId. Owner-scoped; at most 20 active watches per person or sign-in organization."
 		},
 		{
 			"name": "resolve_spf_chain",
@@ -304,19 +320,23 @@
 		},
 		{
 			"name": "scan_buckets_findings",
-			"description": "Retrieve findings from a completed cloud-bucket discovery scan. Operator-deploy only; degrades to info when unprovisioned. Optionally scoped to a specific scanId, target, and provider list; omit scanId to retrieve the most recent findings."
+			"description": "Retrieve findings from a completed cloud-bucket discovery scan by scanId. Operator-deploy only; degrades to info when unprovisioned. The scanId is required so reads can be owner-scoped; target and provider filters are optional."
 		},
 		{
 			"name": "scan_buckets_start",
-			"description": "Start an async cloud-bucket discovery scan for a target domain. Operator-deploy only; degrades to info when unprovisioned. Returns a scanId immediately — poll progress with scan_buckets_status and retrieve results with scan_buckets_findings."
+			"description": "Start an async cloud-bucket discovery scan for a target domain. Operator-deploy only; targets must be on the recon watchlist; degrades to info when unprovisioned. Returns a scanId (valid 24h) — poll progress with scan_buckets_status and retrieve results with scan_buckets_findings."
 		},
 		{
 			"name": "scan_buckets_status",
-			"description": "Poll the status of a cloud-bucket discovery scan by scanId. Operator-deploy only; degrades to info when unprovisioned. Returns scan status (running | completed | failed) and progress metadata."
+			"description": "Poll the status of a cloud-bucket discovery scan by scanId from scan_buckets_start. Operator-deploy only; degrades to info when unprovisioned. Returns scan status (running | completed | failed) and progress metadata."
 		},
 		{
 			"name": "scan_domain",
-			"description": "Run a full DNS and email security audit for a single domain. Aggregates every scan-included check in parallel (SPF, DKIM, DMARC, DNSSEC, TLS/SSL, MTA-STS, CAA, BIMI, subdomain takeover, and more) and returns an overall security score, letter grade (A–F), maturity stage, and prioritized findings. Use for a comprehensive single-domain audit, to get a domain's overall security grade, or to assess email security maturity."
+			"description": "Run a full DNS and email security audit for one domain across every scan-included check (SPF, DKIM, DMARC, DNSSEC and more); returns an overall score, NIST-aligned letter grade (A+ to F), maturity stage and prioritized findings. Use for a comprehensive audit, overall grade or email security maturity level. Cite scoringConfigHash with a score; model and engine versions are not comparable."
+		},
+		{
+			"name": "sge_quickscan",
+			"description": "Check whether ONE domain meets the New Zealand Secure Government Email (SGE) requirements due October 2026. Reports seven controls (DMARC p=reject, SPF -all, DKIM, SMTP transport TLS, MTA-STS enforce, TLS-RPT, sub-domain coverage) as satisfied, not satisfied or NOT MEASURED, with evidence. A DNS-only result tops out at INDETERMINATE, which is not a pass. Not map_compliance (NIST/PCI/SOC 2/CIS)."
 		},
 		{
 			"name": "simulate_attack_paths",
