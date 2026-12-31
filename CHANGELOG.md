@@ -4,20 +4,17 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/), and this project adheres to [Semantic Versioning](https://semver.org/).
 
-## [2.10.0] - Unreleased
+## [2.10.0] - 2026-12-31
 
 ### Fixed
 - After an idle session expires, the extension reconnects and retries the rejected request once. Concurrent calls share one new session. Timeouts and tool failures do not trigger automatic retries.
-- Leaving the optional API key blank now works without sending an invalid authorization header.
+- Spaces or line breaks around the API key are ignored. A key that contains only spaces counts as blank.
 
 ### Changed
 - The extension loads the current tool list at startup and includes 83 tools in its fallback catalog. Scans still require a connection.
 - Use `generate` in place of the six individual `generate_*` tools. The extension no longer lists `check_dbl`.
 - The installer includes only the extension, its metadata, icon, license and public documentation.
-- Updated dependencies and build tooling.
-
-### Security
-- **`ip-address` 10.1.0 → 10.2.0** — resolves GHSA-v2v4-37r5-5v8g (moderate, XSS in `Address6` HTML-emitting methods); reached transitively via `express-rate-limit` (bumped 8.3.1 → 8.5.2) ← `@modelcontextprotocol/sdk`
+- Updated dependencies and build tooling, including security updates.
 
 ## [2.9.1] - 2026-04-21
 

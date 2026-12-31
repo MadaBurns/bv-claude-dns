@@ -50,6 +50,11 @@ function remoteCall(method: string, params?: Record<string, unknown>, sessionId?
 		};
 		if (sessionId) headers['Mcp-Session-Id'] = sessionId;
 
+		const networkFailure = (err: NodeJS.ErrnoException) => {
+			const code = err.code && /^[A-Z][A-Z0-9_]+$/.test(err.code) ? err.code : 'NETWORK_ERROR';
+			console.error(`[bv-proxy] ${code}`);
+			reject(new Error('Could not reach the Blackveil server. Check your connection and try again.'));
+		};
 		const req = httpsRequest(MCP_URL, { method: 'POST', headers, timeout: REQUEST_TIMEOUT_MS }, (res) => {
 			let data = '';
 			let bytes = 0;
@@ -63,34 +68,35 @@ function remoteCall(method: string, params?: Record<string, unknown>, sessionId?
 				}
 				data += chunk;
 			});
-			res.on('error', reject);
+			res.on('error', networkFailure);
 			res.on('end', () => {
 				const status = res.statusCode ?? 0;
 				if (status === 404 && sessionId && method.startsWith('tools/')) {
 					resolve({ sessionRejected: true, error: { message: 'Session not found (HTTP 404)' } });
 					return;
 				}
-				if (status !== 400 && (status < 200 || status >= 300)) {
-					reject(new Error(`Remote HTTP ${status}`));
-					return;
-				}
-				if (status !== 400 && !params && !data.trim()) return resolve({});
+				const ok = status >= 200 && status < 300;
+				if (ok && !params && !data.trim()) return resolve({});
+				let reply: Reply;
 				try {
-					const { result, error } = JSON.parse(data);
-					if (sessionId && method.startsWith('tools/') && result === undefined &&
-						typeof error?.message === 'string' && SESSION_ERROR.test(error.message)) {
-						return resolve({ sessionRejected: true, error });
-					}
-					if (status === 400) return reject(new Error('Remote HTTP 400'));
-					const sid = res.headers['mcp-session-id'];
-					resolve({ result, error, sessionId: typeof sid === 'string' ? sid : undefined });
+					reply = JSON.parse(data);
+					if (!reply || typeof reply !== 'object') throw new Error();
 				} catch {
-					reject(new Error('Invalid JSON response'));
+					return reject(new Error(ok ? 'Invalid JSON response' : `Remote HTTP ${status}`));
 				}
+				const { result, error } = reply;
+				const reason = typeof error?.message === 'string' ? error.message.trim() : '';
+				if ((ok || status === 400) && sessionId && method.startsWith('tools/') &&
+					result === undefined && SESSION_ERROR.test(reason)) {
+					return resolve({ sessionRejected: true, error });
+				}
+				if (!ok) return reject(new Error(reason || `Remote HTTP ${status}`));
+				const sid = res.headers['mcp-session-id'];
+				resolve({ result, error, sessionId: typeof sid === 'string' ? sid : undefined });
 			});
 		});
 		req.on('timeout', () => { req.destroy(); reject(new Error('Request timed out')); });
-		req.on('error', reject);
+		req.on('error', networkFailure);
 		req.write(body);
 		req.end();
 	});
@@ -102,9 +108,9 @@ async function initialize(): Promise<string | undefined> {
 		capabilities: {},
 		clientInfo: { name: 'bv-claude-dns-proxy', version: PROXY_VERSION },
 	});
-	if (error || !result || typeof result !== 'object') throw new Error('Remote initialization failed');
+	if (error || !result || typeof result !== 'object') throw new Error(error?.message || 'Remote initialization failed');
 	const notification = await remoteCall('notifications/initialized', undefined, sessionId);
-	if (notification.error) throw new Error('Remote initialization notification failed');
+	if (notification.error) throw new Error(notification.error.message || 'Remote initialization notification failed');
 	return sessionId;
 }
 
@@ -228,8 +234,8 @@ async function fetchToolCatalog(): Promise<{ tools: RemoteToolDef[]; live: boole
 			throw new Error('empty or errored tools/list');
 		}
 		return { tools: result.tools, live: true };
-	} catch (err) {
-		console.error(`[bv-proxy] Could not fetch live tool catalog (${(err as Error).message}); using bundled fallback.`);
+	} catch {
+		console.error('[bv-proxy] Could not fetch live tool catalog. Using bundled fallback.');
 		return { tools: FALLBACK_TOOLS as RemoteToolDef[], live: false };
 	}
 }
@@ -256,4 +262,4 @@ for (const tool of tools) {
 
 const transport = new StdioServerTransport();
 await server.connect(transport);
-console.error(`[bv-proxy] Ready — ${tools.length} tools (${live ? 'live' : 'fallback'}), proxying to ${MCP_URL}`);
+console.error(`[bv-proxy] Ready — ${tools.length} tools (${live ? 'live' : 'fallback'})`);

@@ -18,7 +18,7 @@ vi.mock('@modelcontextprotocol/sdk/server/mcp.js', () => ({
 	},
 }));
 
-type Reply = { status?: number; body?: unknown; sid?: string; delay?: number };
+type Reply = { networkError?: Error; raw?: string; status?: number; body?: unknown; sid?: string; delay?: number };
 const success = { result: { content: [{ type: 'text', text: 'started' }] } };
 
 async function fakeServer(call: (sid: string, attempt: number) => Reply,
@@ -45,7 +45,8 @@ async function fakeServer(call: (sid: string, attempt: number) => Reply,
 			},
 			end() {
 				setTimeout(() => {
-					const res = Readable.from(reply.body === undefined ? [] : [JSON.stringify(reply.body)]);
+					if (reply.networkError) return req.emit('error', reply.networkError);
+					const res = Readable.from([reply.raw ?? JSON.stringify(reply.body) ?? '']);
 					respond(Object.assign(res, { statusCode: reply.status ?? 200, headers: { 'mcp-session-id': reply.sid } }));
 				}, reply.delay ?? 0);
 			},
@@ -120,4 +121,39 @@ it('recognizes a session rejection in a bad request response', async () => {
 		: { body: success });
 	expect(await run()).toEqual(success.result);
 	expect(stats.calls).toEqual(['1', '2']);
+});
+
+it.each([400, 401, 403, 429, 500])('shows the reason for HTTP %i without retrying', async status => {
+	const message = 'An eligible account is required';
+	const { stats, run } = await fakeServer(() => ({ status, body: { error: { message } } }));
+	await expect(run()).rejects.toThrow(message);
+	expect(stats.calls).toEqual(['1']);
+});
+
+it('falls back to the HTTP status for non-JSON errors', async () => {
+	const { stats, run } = await fakeServer(() => ({ status: 500, raw: '<html>Unavailable</html>' }));
+	await expect(run()).rejects.toThrow('Remote HTTP 500');
+	expect(stats.calls).toEqual(['1']);
+});
+
+it.each([200, 401])('preserves the initialize error at HTTP %i', async status => {
+	const { stats, run } = await fakeServer(() => ({ body: success }),
+		() => ({ status, body: { error: { message: 'Check your API key' } } }));
+	await expect(run()).rejects.toThrow('Check your API key');
+	expect(stats.opens).toBe(2); // Startup and the explicit call.
+	expect(stats.calls).toEqual([]);
+});
+
+it('reports a connection failure without exposing the address or repeating a job', async () => {
+	const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+	try {
+		const networkError = Object.assign(new Error('connect ECONNREFUSED 192.0.2.1:443'), { code: 'ECONNREFUSED' });
+		const { stats, run } = await fakeServer(() => ({ networkError }));
+		await expect(run()).rejects.toThrow(/^Could not reach the Blackveil server\. Check your connection and try again\.$/);
+		expect(stats.calls).toEqual(['1']);
+		expect(log).toHaveBeenCalledWith('[bv-proxy] ECONNREFUSED');
+		expect(JSON.stringify(log.mock.calls)).not.toContain('192.0.2.1');
+	} finally {
+		log.mockRestore();
+	}
 });

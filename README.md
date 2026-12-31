@@ -16,6 +16,8 @@ Download the latest `.mcpb` file from [GitHub Releases](https://github.com/MadaB
 
 ## Tools
 
+Many tools work without an API key. Some, such as `compare_domains` and `simulate_attack_paths`, need an eligible paid account.
+
 The extension loads the tool catalog at startup. If the server is unavailable, it uses the bundled list. The table below highlights a selection of tools.
 
 | Tool | Description |
