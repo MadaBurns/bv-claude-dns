@@ -22,7 +22,7 @@ vitest.config.ts
 .githooks/
 docs/
 .dev.vars
-.dev.vars.example
+example.settings
 *.env*
 .gitleaks.toml
 *.sqlite

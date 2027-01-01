@@ -16,7 +16,7 @@ import { request as httpsRequest } from 'node:https';
 import { FALLBACK_TOOLS } from './fallback-tools.js';
 import { resolveApiKey, authHeaders } from './auth.js';
 
-const PROXY_VERSION = '2.10.0';
+const PROXY_VERSION = '2.10.1';
 const MCP_URL = 'https://dns-mcp.blackveilsecurity.com/mcp';
 const USER_AGENT = `bv-claude-dns-proxy/${PROXY_VERSION}`;
 
@@ -182,7 +182,7 @@ function jsonSchemaToZod(schema: JsonSchema): z.ZodTypeAny {
 	}
 	if (types.includes('object')) {
 		if (schema.properties) {
-			return objectShapeToZod(schema).strict().passthrough();
+			return objectShapeToZod(schema).loose().meta({ additionalProperties: true });
 		}
 		return z.record(z.string(), z.unknown());
 	}
@@ -201,18 +201,13 @@ function objectShapeToZod(schema: JsonSchema): z.ZodObject<Record<string, z.ZodT
 	return z.object(shape);
 }
 
-/** Build the Zod raw shape (param map) for `server.tool()` from a tool's inputSchema. */
-function toolParamShape(inputSchema: JsonSchema | undefined): Record<string, z.ZodTypeAny> {
-	if (!inputSchema || !inputSchema.properties) return {};
-	const required = new Set(inputSchema.required ?? []);
-	const shape: Record<string, z.ZodTypeAny> = {};
-	for (const [key, propSchema] of Object.entries(inputSchema.properties)) {
-		let zodType = jsonSchemaToZod(propSchema);
-		if (propSchema.description) zodType = zodType.describe(propSchema.description);
-		if (!required.has(key)) zodType = zodType.optional();
-		shape[key] = zodType;
-	}
-	return shape;
+// Keep the advertised input contract from the previous SDK converter.
+// z.object still strips unknown top-level keys before forwarding a call.
+function toolSchema(schema: JsonSchema = {}) {
+	const object = objectShapeToZod(schema);
+	return Object.keys(schema.properties ?? {}).length
+		? object.meta({ additionalProperties: false })
+		: object;
 }
 
 interface RemoteToolDef {
@@ -252,10 +247,9 @@ const server = new McpServer({
 const { tools, live } = await fetchToolCatalog();
 
 for (const tool of tools) {
-	server.tool(
+	server.registerTool(
 		tool.name,
-		tool.description ?? '',
-		toolParamShape(tool.inputSchema),
+		{ description: tool.description ?? '', inputSchema: toolSchema(tool.inputSchema) },
 		async (args) => callRemoteTool(tool.name, args as Record<string, unknown>),
 	);
 }

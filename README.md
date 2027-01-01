@@ -108,8 +108,8 @@ The extension is a thin stdio-to-HTTP proxy. It reads JSON-RPC requests from std
 Tag a version to trigger the CI pipeline:
 
 ```bash
-git tag v2.10.0
-git push origin v2.10.0
+git tag v2.10.1
+git push origin v2.10.1
 ```
 
 GitHub Actions will build the `.mcpb` file and publish it to Releases.

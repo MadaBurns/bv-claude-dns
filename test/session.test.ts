@@ -11,7 +11,7 @@ vi.mock('node:https', () => ({ request }));
 vi.mock('../src/auth.js', () => ({ resolveApiKey: () => '', authHeaders: () => ({}) }));
 vi.mock('@modelcontextprotocol/sdk/server/mcp.js', () => ({
 	McpServer: class {
-		tool(name: string, description: string, shape: object, handler: (args: object) => Promise<unknown>) {
+		registerTool(name: string, config: object, handler: (args: object) => Promise<unknown>) {
 			handlers.set(name, handler);
 		}
 		async connect() {}
