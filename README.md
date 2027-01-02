@@ -14,6 +14,8 @@ Download the latest `.mcpb` file from [GitHub Releases](https://github.com/MadaB
 |---------|----------|-------------|
 | `API Key` | No | Your Blackveil API key. Get one at [blackveilsecurity.com](https://blackveilsecurity.com) |
 
+If the API key setting is empty or cannot be used, the extension looks for a key in the file `.bv-dns/api-key` in your home folder. Without a key there either, it continues without one. If a key cannot be used, the extension's log in Claude Desktop says why. The log never shows the key.
+
 ## Tools
 
 Many tools work without an API key. Some, such as `compare_domains` and `simulate_attack_paths`, need an eligible paid account.

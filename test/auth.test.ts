@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, it, expect } from 'vitest';
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import { authHeaders, resolveApiKey } from '../src/auth.js';
 
 describe('authHeaders (free-tier guard — issue #28)', () => {
@@ -30,7 +30,11 @@ describe('authHeaders (free-tier guard — issue #28)', () => {
 describe('resolveApiKey', () => {
   // Always a fresh, empty folder: never the home folder of whoever runs this.
   let home: string;
-  beforeEach(() => { home = mkdtempSync(join(tmpdir(), 'auth-test-')); });
+  const log = vi.spyOn(console, 'error');
+  beforeEach(() => {
+    home = mkdtempSync(join(tmpdir(), 'auth-test-'));
+    log.mockReset();
+  });
   afterEach(() => rmSync(home, { recursive: true, force: true }));
 
   function saveKeyFile(content: string) {
@@ -60,5 +64,51 @@ describe('resolveApiKey', () => {
   it('prefers the setting over the saved key', () => {
     saveKeyFile('bvk_saved');
     expect(resolveApiKey({ BV_API_KEY: 'bvk_xyz' }, home)).toBe('bvk_xyz');
+  });
+
+  const PLACEHOLDER = 'The API key setting is not filled in.';
+  const ENCRYPTED = 'The API key from Claude Desktop is still encrypted and cannot be used. Enter it again in the extension settings.';
+  const UNREADABLE = 'The saved key file ~/.bv-dns/api-key could not be read.';
+  const EMPTY = 'The saved key file ~/.bv-dns/api-key is empty.';
+  const NO_KEY = 'Continuing without an API key.';
+  const SAVED_KEY = 'Using the key saved in ~/.bv-dns/api-key.';
+
+  it.each([
+    ['${user_config.bv_api_key}', PLACEHOLDER],
+    ['__encrypted__:secret-part', ENCRYPTED],
+  ])('says why the setting %s was not used', (value, reason) => {
+    expect(resolveApiKey({ BV_API_KEY: value }, home)).toBe('');
+    expect(log.mock.calls).toEqual([[`[bv-proxy] ${reason} ${NO_KEY}`]]);
+
+    log.mockClear();
+    saveKeyFile('bvk_saved');
+    expect(resolveApiKey({ BV_API_KEY: value }, home)).toBe('bvk_saved');
+    expect(log.mock.calls).toEqual([[`[bv-proxy] ${reason} ${SAVED_KEY}`]]);
+  });
+
+  it('says when the saved key file cannot be read, without the full path', () => {
+    mkdirSync(join(home, '.bv-dns', 'api-key'), { recursive: true });
+    expect(resolveApiKey({}, home)).toBe('');
+    expect(log.mock.calls).toEqual([[`[bv-proxy] ${UNREADABLE} ${NO_KEY}`]]);
+  });
+
+  it('says when the saved key file is empty', () => {
+    saveKeyFile(' \n');
+    expect(resolveApiKey({}, home)).toBe('');
+    expect(log.mock.calls).toEqual([[`[bv-proxy] ${EMPTY} ${NO_KEY}`]]);
+  });
+
+  it('names both cases in one line', () => {
+    saveKeyFile('');
+    expect(resolveApiKey({ BV_API_KEY: '__encrypted__:secret-part' }, home)).toBe('');
+    expect(log.mock.calls).toEqual([[`[bv-proxy] ${ENCRYPTED} ${EMPTY} ${NO_KEY}`]]);
+  });
+
+  it('stays quiet when nothing is wrong', () => {
+    resolveApiKey({}, home);
+    resolveApiKey({ BV_API_KEY: 'bvk_xyz' }, home);
+    saveKeyFile('bvk_saved');
+    resolveApiKey({}, home);
+    expect(log).not.toHaveBeenCalled();
   });
 });
