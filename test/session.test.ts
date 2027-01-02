@@ -2,6 +2,7 @@ import { EventEmitter } from 'node:events';
 import { Readable } from 'node:stream';
 import { expect, it, vi } from 'vitest';
 
+import { FALLBACK_TOOLS } from '../src/fallback-tools.js';
 import pkg from '../package.json' with { type: 'json' };
 
 const { request, handlers, configs, serverInfo } = vi.hoisted(() => ({
@@ -27,7 +28,7 @@ vi.mock('@modelcontextprotocol/sdk/server/mcp.js', () => ({
 	},
 }));
 
-type Reply = { networkError?: Error; raw?: string; status?: number; body?: unknown; sid?: string; delay?: number };
+type Reply = { networkError?: Error; raw?: string; status?: number; body?: unknown; sid?: string; delay?: number; hang?: boolean };
 interface Sent {
 	url: string;
 	headers: Record<string, string>;
@@ -43,7 +44,7 @@ async function fakeServer(call: (sid: string, attempt: number) => Reply,
 	handlers.clear();
 	configs.clear();
 	const stats = { opens: 0, calls: [] as string[], initHeaders: [] as string[], sent: [] as Sent[] };
-	request.mockImplementation((url, { headers }, respond) => {
+	request.mockImplementation((url, { headers, signal }: { headers: Record<string, string>; signal?: AbortSignal }, respond) => {
 		const req = new EventEmitter();
 		const sid = headers['Mcp-Session-Id'];
 		let reply: Reply;
@@ -63,6 +64,8 @@ async function fakeServer(call: (sid: string, attempt: number) => Reply,
 				}
 			},
 			end() {
+				signal?.addEventListener('abort', () => req.emit('error', signal.reason));
+				if (reply.hang) return;
 				setTimeout(() => {
 					if (reply.networkError) return req.emit('error', reply.networkError);
 					const res = Readable.from([reply.raw ?? JSON.stringify(reply.body) ?? '']);
@@ -112,6 +115,28 @@ it('passes on the labels of the built-in list when the scanner is unreachable', 
 	expect(configs.get('delete_brand_audit_watch'))
 		.toMatchObject({ annotations: { readOnlyHint: false, destructiveHint: true } });
 	expect(configs.get('check_spf')).toMatchObject({ annotations: { readOnlyHint: true } });
+});
+
+it.each(['initialize', 'tools/list'])('starts with the built-in list when %s hangs', async method => {
+	const abort = new AbortController();
+	const timeout = vi.spyOn(AbortSignal, 'timeout').mockImplementation(() => {
+		setTimeout(() => abort.abort(), 20);
+		return abort.signal;
+	});
+	try {
+		const { stats, run } = await fakeServer(() => ({ body: success }),
+			count => count === 1 && method === 'initialize' ? { hang: true }
+				: { sid: String(count), body: { result: {} } },
+			method === 'tools/list' ? { list: { hang: true } } : {});
+		expect(timeout.mock.calls).toEqual([[8_000]]); // One limit for the whole start.
+		expect(handlers.size).toBe(FALLBACK_TOOLS.length);
+		// The short limit must not reach a real call, nor leave it without a session.
+		expect(await run()).toEqual(success.result);
+		expect(timeout).toHaveBeenCalledTimes(1);
+		expect(stats.calls).toEqual([method === 'initialize' ? '2' : '1']);
+	} finally {
+		timeout.mockRestore();
+	}
 });
 
 it('reopens a session forgotten after the first call', async () => {

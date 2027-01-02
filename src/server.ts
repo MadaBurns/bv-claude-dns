@@ -26,6 +26,7 @@ const API_KEY = resolveApiKey();
 
 const MAX_RESPONSE_BYTES = 2 * 1024 * 1024; // 2 MB
 const REQUEST_TIMEOUT_MS = 30_000; // 30 seconds
+const STARTUP_TIMEOUT_MS = 8_000; // For the whole catalog fetch. Claude Desktop waits for it.
 
 const SESSION_ERROR = /^(?:mcp[ -])?(?:session(?:[ -]id)? (?:is |has )?(?:expired|invalid|not found|unknown)|(?:unknown|invalid|expired) (?:mcp[ -])?session(?:[ -]id)?)(?:[.:,;]|$)/i;
 
@@ -40,7 +41,9 @@ interface Reply {
 let session: Promise<string | undefined> | undefined;
 
 /** POST a JSON-RPC request to the remote Worker. */
-function remoteCall(method: string, params?: Record<string, unknown>, sessionId?: string): Promise<Reply> {
+function remoteCall(
+	method: string, params?: Record<string, unknown>, sessionId?: string, signal?: AbortSignal,
+): Promise<Reply> {
 	return new Promise((resolve, reject) => {
 		const body = JSON.stringify({ jsonrpc: '2.0', id: params ? 1 : undefined, method, params });
 		const headers: Record<string, string> = {
@@ -56,7 +59,7 @@ function remoteCall(method: string, params?: Record<string, unknown>, sessionId?
 			console.error(`[bv-proxy] ${code}`);
 			reject(new Error('Could not reach the Blackveil server. Check your connection and try again.'));
 		};
-		const req = httpsRequest(MCP_URL, { method: 'POST', headers, timeout: REQUEST_TIMEOUT_MS }, (res) => {
+		const req = httpsRequest(MCP_URL, { method: 'POST', headers, timeout: REQUEST_TIMEOUT_MS, signal }, (res) => {
 			let data = '';
 			let bytes = 0;
 			res.setEncoding('utf8');
@@ -103,28 +106,30 @@ function remoteCall(method: string, params?: Record<string, unknown>, sessionId?
 	});
 }
 
-async function initialize(): Promise<string | undefined> {
+async function initialize(signal?: AbortSignal): Promise<string | undefined> {
 	const { result, error, sessionId } = await remoteCall('initialize', {
 		protocolVersion: '2025-03-26',
 		capabilities: {},
 		clientInfo: { name: 'bv-claude-dns-proxy', version: PROXY_VERSION },
-	});
+	}, undefined, signal);
 	if (error || !result || typeof result !== 'object') throw new Error(error?.message || 'Remote initialization failed');
-	const notification = await remoteCall('notifications/initialized', undefined, sessionId);
+	const notification = await remoteCall('notifications/initialized', undefined, sessionId, signal);
 	if (notification.error) throw new Error(notification.error.message || 'Remote initialization notification failed');
 	return sessionId;
 }
 
 // Only an explicit protocol rejection is safe to replay. A timeout or a
 // tool-level error could follow a job that has already started.
-async function requestTools(method: 'tools/list' | 'tools/call', params: Record<string, unknown>): Promise<Reply> {
+async function requestTools(
+	method: 'tools/list' | 'tools/call', params: Record<string, unknown>, signal?: AbortSignal,
+): Promise<Reply> {
 	for (let attempt = 0; ; attempt++) {
-		const current = session ??= initialize();
+		const current = session ??= initialize(signal);
 		const sid = await current.catch(err => {
 			if (session === current) session = undefined;
 			throw err;
 		});
-		const reply = await remoteCall(method, params, sid);
+		const reply = await remoteCall(method, params, sid, signal);
 		if (!reply.sessionRejected) return reply;
 		// A late rejection must not invalidate another caller's replacement.
 		if (session === current) session = undefined;
@@ -220,12 +225,12 @@ interface RemoteToolDef {
 
 /**
  * Fetch the live tool catalog from the upstream `tools/list`. Returns the
- * baked-in fallback set if the upstream is unreachable / malformed, so the
+ * baked-in fallback set if the upstream is unreachable / malformed / slow, so the
  * proxy still starts and serves a usable (if possibly slightly stale) catalog.
  */
 async function fetchToolCatalog(): Promise<{ tools: RemoteToolDef[]; live: boolean }> {
 	try {
-		const resp = await requestTools('tools/list', {});
+		const resp = await requestTools('tools/list', {}, AbortSignal.timeout(STARTUP_TIMEOUT_MS));
 		const result = resp.result as { tools?: RemoteToolDef[] } | undefined;
 		if (resp.error || !result?.tools || result.tools.length === 0) {
 			throw new Error('empty or errored tools/list');
