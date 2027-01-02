@@ -22,6 +22,9 @@ async function check(archive) {
 		}));
 		const { tools } = await client.listTools();
 		assert.deepEqual(tools.map(({ name, description }) => ({ name, description })), JSON.parse(read('manifest.json')).tools);
+		const labels = name => tools.find(tool => tool.name === name).annotations;
+		assert.equal(labels('check_spf').readOnlyHint, true);
+		assert.equal(labels('delete_brand_audit_watch').destructiveHint, true);
 		const call = async (name, args) => client.callTool({ name, arguments: args });
 		for (const [name, args] of [
 			['check_spf', {}],

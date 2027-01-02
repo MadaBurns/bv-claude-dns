@@ -58,6 +58,8 @@ function writeFallback(tools) {
 		name: t.name,
 		description: t.description ?? '',
 		inputSchema: t.inputSchema ?? { type: 'object', properties: {} },
+		// As sent. Left out when the server sends none.
+		annotations: t.annotations,
 	}));
 	const banner = `// SPDX-License-Identifier: BUSL-1.1
 //
@@ -67,10 +69,13 @@ function writeFallback(tools) {
 //
 // Generated: ${new Date().toISOString()}
 
+import type { ToolAnnotations } from '@modelcontextprotocol/sdk/types.js';
+
 export interface FallbackTool {
 \tname: string;
 \tdescription: string;
 \tinputSchema: { type?: string; properties?: Record<string, unknown>; required?: string[]; [k: string]: unknown };
+\tannotations?: ToolAnnotations;
 }
 
 export const FALLBACK_TOOLS: FallbackTool[] = ${JSON.stringify(slim, null, '\t')};

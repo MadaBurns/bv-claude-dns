@@ -2,48 +2,70 @@ import { EventEmitter } from 'node:events';
 import { Readable } from 'node:stream';
 import { expect, it, vi } from 'vitest';
 
-const { request, handlers } = vi.hoisted(() => ({
+import { FALLBACK_TOOLS } from '../src/fallback-tools.js';
+import pkg from '../package.json' with { type: 'json' };
+
+const { request, handlers, configs, serverInfo } = vi.hoisted(() => ({
 	request: vi.fn(),
+	configs: new Map<string, object>(),
 	handlers: new Map<string, (args: object) => Promise<unknown>>(),
+	serverInfo: vi.fn(),
 }));
 
 vi.mock('node:https', () => ({ request }));
-vi.mock('../src/auth.js', () => ({ resolveApiKey: () => '', authHeaders: () => ({}) }));
+// Never look into the home folder of whoever runs the tests.
+vi.mock('node:os', async original => ({
+	...await original<typeof import('node:os')>(), homedir: () => '/nonexistent-test-home',
+}));
 vi.mock('@modelcontextprotocol/sdk/server/mcp.js', () => ({
 	McpServer: class {
+		constructor(info: object) { serverInfo(info); }
 		registerTool(name: string, config: object, handler: (args: object) => Promise<unknown>) {
 			handlers.set(name, handler);
+			configs.set(name, config);
 		}
 		async connect() {}
 	},
 }));
 
-type Reply = { networkError?: Error; raw?: string; status?: number; body?: unknown; sid?: string; delay?: number };
+type Reply = { networkError?: Error; raw?: string; status?: number; body?: unknown; sid?: string; delay?: number; hang?: boolean };
+interface Sent {
+	url: string;
+	headers: Record<string, string>;
+	message: { method: string; params?: Record<string, unknown> };
+}
 const success = { result: { content: [{ type: 'text', text: 'started' }] } };
 
 async function fakeServer(call: (sid: string, attempt: number) => Reply,
-	init: (count: number) => Reply = count => ({ sid: String(count), body: { result: {} } })) {
+	init: (count: number) => Reply = count => ({ sid: String(count), body: { result: {} } }),
+	{ apiKey = '', list = { body: { result: { tools: [{ name: 'job' }] } } } }: { apiKey?: string; list?: Reply } = {}) {
 	vi.resetModules();
+	vi.stubEnv('BV_API_KEY', apiKey);
 	handlers.clear();
-	const stats = { opens: 0, calls: [] as string[], initHeaders: [] as string[] };
-	request.mockImplementation((_url, { headers }, respond) => {
+	configs.clear();
+	const stats = { opens: 0, calls: [] as string[], initHeaders: [] as string[], sent: [] as Sent[] };
+	request.mockImplementation((url, { headers, signal }: { headers: Record<string, string>; signal?: AbortSignal }, respond) => {
 		const req = new EventEmitter();
 		const sid = headers['Mcp-Session-Id'];
 		let reply: Reply;
 		return Object.assign(req, {
 			write(data: string) {
-				switch (JSON.parse(data).method) {
+				const message = JSON.parse(data);
+				stats.sent.push({ url: String(url), headers, message });
+				switch (message.method) {
 					case 'initialize':
 						stats.initHeaders.push(sid);
 						reply = init(++stats.opens);
 						break;
 					case 'notifications/initialized': reply = { status: 202 }; break;
-					case 'tools/list': reply = { body: { result: { tools: [{ name: 'job' }] } } }; break;
+					case 'tools/list': reply = list; break;
 					case 'tools/call': reply = call(sid, stats.calls.push(sid)); break;
 					default: throw new Error('Unexpected method');
 				}
 			},
 			end() {
+				signal?.addEventListener('abort', () => req.emit('error', signal.reason));
+				if (reply.hang) return;
 				setTimeout(() => {
 					if (reply.networkError) return req.emit('error', reply.networkError);
 					const res = Readable.from([reply.raw ?? JSON.stringify(reply.body) ?? '']);
@@ -53,8 +75,69 @@ async function fakeServer(call: (sid: string, attempt: number) => Reply,
 		});
 	});
 	await import('../src/server.js');
-	return { stats, run: () => [...handlers.values()][0]({}) };
+	return { stats, run: (args = {}) => [...handlers.values()][0](args) };
 }
+
+it('sends the key, address, version and tool inputs the server expects', async () => {
+	const { stats, run } = await fakeServer(() => ({ body: success }), undefined, { apiKey: 'test-key' });
+	const args = { domain: 'example.com', force_refresh: true };
+	await run(args);
+	expect(stats.sent.map(({ message }) => message.method))
+		.toEqual(['initialize', 'notifications/initialized', 'tools/list', 'tools/call']);
+	for (const { url, headers } of stats.sent) {
+		expect(url).toBe('https://dns-mcp.blackveilsecurity.com/mcp');
+		expect(headers.Authorization).toBe('Bearer test-key');
+		expect(headers['User-Agent']).toBe(`bv-claude-dns-proxy/${pkg.version}`);
+	}
+	expect(stats.sent[0].message.params).toMatchObject({ clientInfo: { version: pkg.version } });
+	expect(serverInfo).toHaveBeenLastCalledWith({ name: 'Blackveil DNS', version: pkg.version });
+	expect(stats.sent[3].message.params).toEqual({ name: 'job', arguments: args });
+});
+
+it('sends no Authorization header without a key', async () => {
+	const { stats, run } = await fakeServer(() => ({ body: success }));
+	await run();
+	expect(stats.sent).toHaveLength(4);
+	for (const { headers } of stats.sent) expect(headers).not.toHaveProperty('Authorization');
+});
+
+it('passes on the labels of each tool exactly as the scanner sends them', async () => {
+	const annotations = { title: 'Delete', readOnlyHint: false, destructiveHint: true };
+	await fakeServer(() => ({ body: success }), undefined, {
+		list: { body: { result: { tools: [{ name: 'labelled', annotations }, { name: 'unlabelled' }] } } },
+	});
+	expect(configs.get('labelled')).toHaveProperty('annotations', annotations);
+	expect(configs.get('unlabelled')).toHaveProperty('annotations', undefined);
+});
+
+it('passes on the labels of the built-in list when the scanner is unreachable', async () => {
+	await fakeServer(() => ({ body: success }), undefined, { list: { networkError: new Error('offline') } });
+	expect(configs.get('delete_brand_audit_watch'))
+		.toMatchObject({ annotations: { readOnlyHint: false, destructiveHint: true } });
+	expect(configs.get('check_spf')).toMatchObject({ annotations: { readOnlyHint: true } });
+});
+
+it.each(['initialize', 'tools/list'])('starts with the built-in list when %s hangs', async method => {
+	const abort = new AbortController();
+	const timeout = vi.spyOn(AbortSignal, 'timeout').mockImplementation(() => {
+		setTimeout(() => abort.abort(), 20);
+		return abort.signal;
+	});
+	try {
+		const { stats, run } = await fakeServer(() => ({ body: success }),
+			count => count === 1 && method === 'initialize' ? { hang: true }
+				: { sid: String(count), body: { result: {} } },
+			method === 'tools/list' ? { list: { hang: true } } : {});
+		expect(timeout.mock.calls).toEqual([[8_000]]); // One limit for the whole start.
+		expect(handlers.size).toBe(FALLBACK_TOOLS.length);
+		// The short limit must not reach a real call, nor leave it without a session.
+		expect(await run()).toEqual(success.result);
+		expect(timeout).toHaveBeenCalledTimes(1);
+		expect(stats.calls).toEqual([method === 'initialize' ? '2' : '1']);
+	} finally {
+		timeout.mockRestore();
+	}
+});
 
 it('reopens a session forgotten after the first call', async () => {
 	let forgotten = false;

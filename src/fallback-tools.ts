@@ -4,12 +4,15 @@
 // DO NOT EDIT BY HAND. Used only as a fallback when the upstream is unreachable
 // at startup; the proxy fetches the live catalog at runtime when it can.
 //
-// Generated: 2026-12-31T02:12:37.574Z
+// Generated: 2027-01-02T07:43:36.792Z
+
+import type { ToolAnnotations } from '@modelcontextprotocol/sdk/types.js';
 
 export interface FallbackTool {
 	name: string;
 	description: string;
 	inputSchema: { type?: string; properties?: Record<string, unknown>; required?: string[]; [k: string]: unknown };
+	annotations?: ToolAnnotations;
 }
 
 export const FALLBACK_TOOLS: FallbackTool[] = [
@@ -50,6 +53,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 				"baseline"
 			],
 			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "Analyze Drift",
+			"readOnlyHint": true,
+			"destructiveHint": false,
+			"idempotentHint": true,
+			"openWorldHint": true
 		}
 	},
 	{
@@ -81,6 +91,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 				"domain"
 			],
 			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "Assess Spoofability",
+			"readOnlyHint": true,
+			"destructiveHint": false,
+			"idempotentHint": true,
+			"openWorldHint": true
 		}
 	},
 	{
@@ -117,6 +134,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 				"domains"
 			],
 			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "Batch Scan",
+			"readOnlyHint": true,
+			"destructiveHint": false,
+			"idempotentHint": true,
+			"openWorldHint": true
 		}
 	},
 	{
@@ -143,6 +167,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 				"job_id"
 			],
 			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "Batch Scan Findings",
+			"readOnlyHint": true,
+			"destructiveHint": false,
+			"idempotentHint": true,
+			"openWorldHint": false
 		}
 	},
 	{
@@ -186,6 +217,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 				"idempotency_key"
 			],
 			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "Batch Scan Start",
+			"readOnlyHint": false,
+			"destructiveHint": false,
+			"idempotentHint": true,
+			"openWorldHint": true
 		}
 	},
 	{
@@ -212,6 +250,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 				"job_id"
 			],
 			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "Batch Scan Status",
+			"readOnlyHint": true,
+			"destructiveHint": false,
+			"idempotentHint": true,
+			"openWorldHint": false
 		}
 	},
 	{
@@ -316,6 +361,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 				"domains"
 			],
 			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "Brand Audit Batch Start",
+			"readOnlyHint": false,
+			"destructiveHint": false,
+			"idempotentHint": false,
+			"openWorldHint": true
 		}
 	},
 	{
@@ -349,6 +401,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 				"auditId"
 			],
 			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "Brand Audit Get Report",
+			"readOnlyHint": true,
+			"destructiveHint": false,
+			"idempotentHint": true,
+			"openWorldHint": false
 		}
 	},
 	{
@@ -452,6 +511,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 				"domain"
 			],
 			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "Brand Audit Single",
+			"readOnlyHint": false,
+			"destructiveHint": false,
+			"idempotentHint": false,
+			"openWorldHint": true
 		}
 	},
 	{
@@ -479,6 +545,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 				"auditId"
 			],
 			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "Brand Audit Status",
+			"readOnlyHint": true,
+			"destructiveHint": false,
+			"idempotentHint": true,
+			"openWorldHint": false
 		}
 	},
 	{
@@ -529,6 +602,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 				"domain"
 			],
 			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "Check Agent Discovery",
+			"readOnlyHint": true,
+			"destructiveHint": false,
+			"idempotentHint": true,
+			"openWorldHint": true
 		}
 	},
 	{
@@ -560,6 +640,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 				"domain"
 			],
 			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "Check Authoritative DNS Infra",
+			"readOnlyHint": true,
+			"destructiveHint": false,
+			"idempotentHint": true,
+			"openWorldHint": true
 		}
 	},
 	{
@@ -591,6 +678,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 				"domain"
 			],
 			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "Check BIMI",
+			"readOnlyHint": true,
+			"destructiveHint": false,
+			"idempotentHint": true,
+			"openWorldHint": true
 		}
 	},
 	{
@@ -622,6 +716,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 				"domain"
 			],
 			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "Check CAA",
+			"readOnlyHint": true,
+			"destructiveHint": false,
+			"idempotentHint": true,
+			"openWorldHint": true
 		}
 	},
 	{
@@ -653,6 +754,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 				"domain"
 			],
 			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "Check DANE",
+			"readOnlyHint": true,
+			"destructiveHint": false,
+			"idempotentHint": true,
+			"openWorldHint": true
 		}
 	},
 	{
@@ -684,6 +792,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 				"domain"
 			],
 			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "Check DANE HTTPS",
+			"readOnlyHint": true,
+			"destructiveHint": false,
+			"idempotentHint": true,
+			"openWorldHint": true
 		}
 	},
 	{
@@ -721,6 +836,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 				"domain"
 			],
 			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "Check DKIM",
+			"readOnlyHint": true,
+			"destructiveHint": false,
+			"idempotentHint": true,
+			"openWorldHint": true
 		}
 	},
 	{
@@ -752,6 +874,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 				"domain"
 			],
 			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "Check DMARC",
+			"readOnlyHint": true,
+			"destructiveHint": false,
+			"idempotentHint": true,
+			"openWorldHint": true
 		}
 	},
 	{
@@ -783,6 +912,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 				"domain"
 			],
 			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "Check Dnskey Strength",
+			"readOnlyHint": true,
+			"destructiveHint": false,
+			"idempotentHint": true,
+			"openWorldHint": true
 		}
 	},
 	{
@@ -814,6 +950,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 				"domain"
 			],
 			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "Check DNSSEC",
+			"readOnlyHint": true,
+			"destructiveHint": false,
+			"idempotentHint": true,
+			"openWorldHint": true
 		}
 	},
 	{
@@ -845,6 +988,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 				"domain"
 			],
 			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "Check DNSSEC Chain",
+			"readOnlyHint": true,
+			"destructiveHint": false,
+			"idempotentHint": true,
+			"openWorldHint": true
 		}
 	},
 	{
@@ -882,6 +1032,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 				"domain"
 			],
 			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "Check Fast Flux",
+			"readOnlyHint": true,
+			"destructiveHint": false,
+			"idempotentHint": true,
+			"openWorldHint": true
 		}
 	},
 	{
@@ -913,6 +1070,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 				"domain"
 			],
 			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "Check HTTP Security",
+			"readOnlyHint": true,
+			"destructiveHint": false,
+			"idempotentHint": true,
+			"openWorldHint": true
 		}
 	},
 	{
@@ -944,6 +1108,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 				"domain"
 			],
 			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "Check Llms TXT",
+			"readOnlyHint": true,
+			"destructiveHint": false,
+			"idempotentHint": true,
+			"openWorldHint": true
 		}
 	},
 	{
@@ -975,6 +1146,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 				"domain"
 			],
 			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "Check Lookalikes",
+			"readOnlyHint": true,
+			"destructiveHint": false,
+			"idempotentHint": true,
+			"openWorldHint": true
 		}
 	},
 	{
@@ -1006,6 +1184,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 				"domain"
 			],
 			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "Check MTA STS",
+			"readOnlyHint": true,
+			"destructiveHint": false,
+			"idempotentHint": true,
+			"openWorldHint": true
 		}
 	},
 	{
@@ -1037,6 +1222,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 				"domain"
 			],
 			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "Check MX",
+			"readOnlyHint": true,
+			"destructiveHint": false,
+			"idempotentHint": true,
+			"openWorldHint": true
 		}
 	},
 	{
@@ -1068,6 +1260,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 				"domain"
 			],
 			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "Check MX Reputation",
+			"readOnlyHint": true,
+			"destructiveHint": false,
+			"idempotentHint": true,
+			"openWorldHint": true
 		}
 	},
 	{
@@ -1099,6 +1298,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 				"domain"
 			],
 			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "Check NS",
+			"readOnlyHint": true,
+			"destructiveHint": false,
+			"idempotentHint": true,
+			"openWorldHint": true
 		}
 	},
 	{
@@ -1130,6 +1336,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 				"domain"
 			],
 			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "Check NSEC Walkability",
+			"readOnlyHint": true,
+			"destructiveHint": false,
+			"idempotentHint": true,
+			"openWorldHint": true
 		}
 	},
 	{
@@ -1161,6 +1374,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 				"domain"
 			],
 			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "Check Ptr",
+			"readOnlyHint": true,
+			"destructiveHint": false,
+			"idempotentHint": true,
+			"openWorldHint": true
 		}
 	},
 	{
@@ -1192,6 +1412,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 				"domain"
 			],
 			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "Check Rbl",
+			"readOnlyHint": true,
+			"destructiveHint": false,
+			"idempotentHint": true,
+			"openWorldHint": true
 		}
 	},
 	{
@@ -1233,6 +1460,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 				"domain"
 			],
 			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "Check Resolver Consistency",
+			"readOnlyHint": true,
+			"destructiveHint": false,
+			"idempotentHint": true,
+			"openWorldHint": true
 		}
 	},
 	{
@@ -1251,6 +1485,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 				}
 			},
 			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "Check Root Server Set",
+			"readOnlyHint": true,
+			"destructiveHint": false,
+			"idempotentHint": true,
+			"openWorldHint": true
 		}
 	},
 	{
@@ -1282,6 +1523,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 				"domain"
 			],
 			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "Check Shadow Domains",
+			"readOnlyHint": true,
+			"destructiveHint": false,
+			"idempotentHint": true,
+			"openWorldHint": true
 		}
 	},
 	{
@@ -1313,6 +1561,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 				"domain"
 			],
 			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "Check SPF",
+			"readOnlyHint": true,
+			"destructiveHint": false,
+			"idempotentHint": true,
+			"openWorldHint": true
 		}
 	},
 	{
@@ -1344,6 +1599,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 				"domain"
 			],
 			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "Check SRV",
+			"readOnlyHint": true,
+			"destructiveHint": false,
+			"idempotentHint": true,
+			"openWorldHint": true
 		}
 	},
 	{
@@ -1375,6 +1637,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 				"domain"
 			],
 			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "Check SSL",
+			"readOnlyHint": true,
+			"destructiveHint": false,
+			"idempotentHint": true,
+			"openWorldHint": true
 		}
 	},
 	{
@@ -1406,6 +1675,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 				"domain"
 			],
 			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "Check Subdomailing",
+			"readOnlyHint": true,
+			"destructiveHint": false,
+			"idempotentHint": true,
+			"openWorldHint": true
 		}
 	},
 	{
@@ -1447,6 +1723,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 				"domain"
 			],
 			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "Check Subdomain Takeover",
+			"readOnlyHint": true,
+			"destructiveHint": false,
+			"idempotentHint": true,
+			"openWorldHint": true
 		}
 	},
 	{
@@ -1478,6 +1761,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 				"domain"
 			],
 			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "Check SVCB HTTPS",
+			"readOnlyHint": true,
+			"destructiveHint": false,
+			"idempotentHint": true,
+			"openWorldHint": true
 		}
 	},
 	{
@@ -1509,6 +1799,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 				"domain"
 			],
 			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "Check TLSRPT",
+			"readOnlyHint": true,
+			"destructiveHint": false,
+			"idempotentHint": true,
+			"openWorldHint": true
 		}
 	},
 	{
@@ -1540,6 +1837,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 				"domain"
 			],
 			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "Check TXT Hygiene",
+			"readOnlyHint": true,
+			"destructiveHint": false,
+			"idempotentHint": true,
+			"openWorldHint": true
 		}
 	},
 	{
@@ -1571,6 +1875,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 				"domain"
 			],
 			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "Check Zone Hygiene",
+			"readOnlyHint": true,
+			"destructiveHint": false,
+			"idempotentHint": true,
+			"openWorldHint": true
 		}
 	},
 	{
@@ -1667,6 +1978,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 				"baseline"
 			],
 			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "Compare Baseline",
+			"readOnlyHint": true,
+			"destructiveHint": false,
+			"idempotentHint": true,
+			"openWorldHint": true
 		}
 	},
 	{
@@ -1703,6 +2021,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 				"domains"
 			],
 			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "Compare Domains",
+			"readOnlyHint": true,
+			"destructiveHint": false,
+			"idempotentHint": true,
+			"openWorldHint": true
 		}
 	},
 	{
@@ -1748,6 +2073,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 				"candidate_domains"
 			],
 			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "Correlate Certificates",
+			"readOnlyHint": true,
+			"destructiveHint": false,
+			"idempotentHint": true,
+			"openWorldHint": true
 		}
 	},
 	{
@@ -1779,6 +2111,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 				"job_ids"
 			],
 			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "Count Cohort Fields",
+			"readOnlyHint": true,
+			"destructiveHint": false,
+			"idempotentHint": true,
+			"openWorldHint": false
 		}
 	},
 	{
@@ -1810,6 +2149,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 				"domain"
 			],
 			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "Cymru Asn",
+			"readOnlyHint": true,
+			"destructiveHint": false,
+			"idempotentHint": true,
+			"openWorldHint": true
 		}
 	},
 	{
@@ -1837,6 +2183,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 				"watchId"
 			],
 			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "Delete Brand Audit Watch",
+			"readOnlyHint": false,
+			"destructiveHint": true,
+			"idempotentHint": true,
+			"openWorldHint": false
 		}
 	},
 	{
@@ -1958,6 +2311,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 				"discovery_mode"
 			],
 			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "Discover Brand Domains",
+			"readOnlyHint": true,
+			"destructiveHint": false,
+			"idempotentHint": true,
+			"openWorldHint": true
 		}
 	},
 	{
@@ -1985,6 +2345,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 				"operationId"
 			],
 			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "Discover Brand Domains Findings",
+			"readOnlyHint": true,
+			"destructiveHint": false,
+			"idempotentHint": true,
+			"openWorldHint": false
 		}
 	},
 	{
@@ -2106,6 +2473,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 				"discovery_mode"
 			],
 			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "Discover Brand Domains Start",
+			"readOnlyHint": false,
+			"destructiveHint": false,
+			"idempotentHint": false,
+			"openWorldHint": true
 		}
 	},
 	{
@@ -2133,6 +2507,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 				"operationId"
 			],
 			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "Discover Brand Domains Status",
+			"readOnlyHint": true,
+			"destructiveHint": false,
+			"idempotentHint": true,
+			"openWorldHint": false
 		}
 	},
 	{
@@ -2164,6 +2545,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 				"domain"
 			],
 			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "Discover Subdomains",
+			"readOnlyHint": true,
+			"destructiveHint": false,
+			"idempotentHint": true,
+			"openWorldHint": true
 		}
 	},
 	{
@@ -2211,6 +2599,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 				"status"
 			],
 			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "Explain Finding",
+			"readOnlyHint": true,
+			"destructiveHint": false,
+			"idempotentHint": true,
+			"openWorldHint": false
 		}
 	},
 	{
@@ -2314,6 +2709,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 				"domain"
 			],
 			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "Generate",
+			"readOnlyHint": true,
+			"destructiveHint": false,
+			"idempotentHint": true,
+			"openWorldHint": true
 		}
 	},
 	{
@@ -2323,6 +2725,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 			"type": "object",
 			"properties": {},
 			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "Get Access Context",
+			"readOnlyHint": true,
+			"destructiveHint": false,
+			"idempotentHint": true,
+			"openWorldHint": false
 		}
 	},
 	{
@@ -2353,6 +2762,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 				}
 			},
 			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "Get Benchmark",
+			"readOnlyHint": true,
+			"destructiveHint": false,
+			"idempotentHint": true,
+			"openWorldHint": false
 		}
 	},
 	{
@@ -2399,6 +2815,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 				"score"
 			],
 			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "Get Domain Rank",
+			"readOnlyHint": true,
+			"destructiveHint": false,
+			"idempotentHint": true,
+			"openWorldHint": false
 		}
 	},
 	{
@@ -2438,6 +2861,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 				"provider"
 			],
 			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "Get Provider Insights",
+			"readOnlyHint": true,
+			"destructiveHint": false,
+			"idempotentHint": true,
+			"openWorldHint": false
 		}
 	},
 	{
@@ -2456,6 +2886,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 				}
 			},
 			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "List Brand Audit Watches",
+			"readOnlyHint": true,
+			"destructiveHint": false,
+			"idempotentHint": true,
+			"openWorldHint": false
 		}
 	},
 	{
@@ -2501,6 +2938,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 				"domain"
 			],
 			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "List Certificates Issued",
+			"readOnlyHint": true,
+			"destructiveHint": false,
+			"idempotentHint": true,
+			"openWorldHint": true
 		}
 	},
 	{
@@ -2532,6 +2976,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 				"domain"
 			],
 			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "Map Compliance",
+			"readOnlyHint": true,
+			"destructiveHint": false,
+			"idempotentHint": true,
+			"openWorldHint": true
 		}
 	},
 	{
@@ -2563,6 +3014,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 				"domain"
 			],
 			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "Map Supply Chain",
+			"readOnlyHint": true,
+			"destructiveHint": false,
+			"idempotentHint": true,
+			"openWorldHint": true
 		}
 	},
 	{
@@ -2582,6 +3040,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 				"query"
 			],
 			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "Osint Investigate Domain Start",
+			"readOnlyHint": false,
+			"destructiveHint": false,
+			"idempotentHint": false,
+			"openWorldHint": true
 		}
 	},
 	{
@@ -2601,6 +3066,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 				"query"
 			],
 			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "Osint Investigate Email Start",
+			"readOnlyHint": false,
+			"destructiveHint": false,
+			"idempotentHint": false,
+			"openWorldHint": true
 		}
 	},
 	{
@@ -2620,6 +3092,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 				"query"
 			],
 			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "Osint Investigate Infrastructure Start",
+			"readOnlyHint": false,
+			"destructiveHint": false,
+			"idempotentHint": false,
+			"openWorldHint": true
 		}
 	},
 	{
@@ -2639,6 +3118,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 				"query"
 			],
 			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "Osint Investigate Supply Chain Start",
+			"readOnlyHint": false,
+			"destructiveHint": false,
+			"idempotentHint": false,
+			"openWorldHint": true
 		}
 	},
 	{
@@ -2658,6 +3144,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 				"query"
 			],
 			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "Osint Investigate Username Start",
+			"readOnlyHint": false,
+			"destructiveHint": false,
+			"idempotentHint": false,
+			"openWorldHint": true
 		}
 	},
 	{
@@ -2677,6 +3170,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 				"investigationId"
 			],
 			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "Osint Investigation Report",
+			"readOnlyHint": true,
+			"destructiveHint": false,
+			"idempotentHint": true,
+			"openWorldHint": true
 		}
 	},
 	{
@@ -2696,6 +3196,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 				"investigationId"
 			],
 			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "Osint Investigation Status",
+			"readOnlyHint": true,
+			"destructiveHint": false,
+			"idempotentHint": true,
+			"openWorldHint": false
 		}
 	},
 	{
@@ -2735,6 +3242,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 				}
 			},
 			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "Prioritize Portfolio Leads",
+			"readOnlyHint": true,
+			"destructiveHint": false,
+			"idempotentHint": true,
+			"openWorldHint": true
 		}
 	},
 	{
@@ -2766,6 +3280,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 				"domain"
 			],
 			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "RDAP Lookup",
+			"readOnlyHint": true,
+			"destructiveHint": false,
+			"idempotentHint": true,
+			"openWorldHint": true
 		}
 	},
 	{
@@ -2809,6 +3330,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 				"interval"
 			],
 			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "Register Brand Audit Watch",
+			"readOnlyHint": false,
+			"destructiveHint": false,
+			"idempotentHint": false,
+			"openWorldHint": true
 		}
 	},
 	{
@@ -2840,6 +3368,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 				"domain"
 			],
 			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "Resolve SPF Chain",
+			"readOnlyHint": true,
+			"destructiveHint": false,
+			"idempotentHint": true,
+			"openWorldHint": true
 		}
 	},
 	{
@@ -2874,6 +3409,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 				"scanId"
 			],
 			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "Scan Buckets Findings",
+			"readOnlyHint": true,
+			"destructiveHint": false,
+			"idempotentHint": true,
+			"openWorldHint": false
 		}
 	},
 	{
@@ -2902,6 +3444,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 				"target"
 			],
 			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "Scan Buckets Start",
+			"readOnlyHint": false,
+			"destructiveHint": false,
+			"idempotentHint": false,
+			"openWorldHint": true
 		}
 	},
 	{
@@ -2921,6 +3470,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 				"scanId"
 			],
 			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "Scan Buckets Status",
+			"readOnlyHint": true,
+			"destructiveHint": false,
+			"idempotentHint": true,
+			"openWorldHint": false
 		}
 	},
 	{
@@ -2965,6 +3521,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 				"domain"
 			],
 			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "Scan Domain",
+			"readOnlyHint": true,
+			"destructiveHint": false,
+			"idempotentHint": true,
+			"openWorldHint": true
 		}
 	},
 	{
@@ -2996,6 +3559,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 				"domain"
 			],
 			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "Sge Quickscan",
+			"readOnlyHint": true,
+			"destructiveHint": false,
+			"idempotentHint": true,
+			"openWorldHint": true
 		}
 	},
 	{
@@ -3027,6 +3597,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 				"domain"
 			],
 			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "Simulate Attack Paths",
+			"readOnlyHint": true,
+			"destructiveHint": false,
+			"idempotentHint": true,
+			"openWorldHint": true
 		}
 	},
 	{
@@ -3078,6 +3655,13 @@ export const FALLBACK_TOOLS: FallbackTool[] = [
 				"check"
 			],
 			"additionalProperties": false
+		},
+		"annotations": {
+			"title": "Validate Fix",
+			"readOnlyHint": true,
+			"destructiveHint": false,
+			"idempotentHint": true,
+			"openWorldHint": true
 		}
 	}
 ];

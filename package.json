@@ -1,6 +1,6 @@
 {
 	"name": "bv-claude-dns",
-	"version": "2.10.1",
+	"version": "2.10.2",
 	"private": true,
 	"type": "module",
 	"description": "Blackveil DNS Security Scanner — Claude Desktop Extension",
@@ -21,6 +21,7 @@
 		"build": "tsup",
 		"dev": "node dist/server.js",
 		"test": "vitest run",
+		"test:package": "node test/packaged-tools.mjs",
 		"typecheck": "tsc --noEmit",
 		"sync:tools": "node scripts/sync-tools.mjs",
 		"mcpb:validate": "mcpb validate",

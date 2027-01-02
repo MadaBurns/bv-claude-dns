@@ -14,6 +14,8 @@ Download the latest `.mcpb` file from [GitHub Releases](https://github.com/MadaB
 |---------|----------|-------------|
 | `API Key` | No | Your Blackveil API key. Get one at [blackveilsecurity.com](https://blackveilsecurity.com) |
 
+If the API key setting is empty or cannot be used, the extension looks for a key in the file `.bv-dns/api-key` in your home folder. Without a key there either, it continues without one. If the key setting is still encrypted, or the key file is empty or cannot be read, the log says so. It does not say whether the server accepts the key. The log never shows the key.
+
 ## Tools
 
 Many tools work without an API key. Some, such as `compare_domains` and `simulate_attack_paths`, need an eligible paid account.
@@ -97,6 +99,7 @@ npm test               # Run tests
 npm run typecheck      # TypeScript type check
 npm run mcpb:validate  # Validate manifest
 npm run mcpb:pack      # Build + pack .mcpb extension
+npm run test:package -- *.mcpb  # Check the packed extension
 ```
 
 ## How It Works
@@ -108,8 +111,8 @@ The extension is a thin stdio-to-HTTP proxy. It reads JSON-RPC requests from std
 Tag a version to trigger the CI pipeline:
 
 ```bash
-git tag v2.10.1
-git push origin v2.10.1
+git tag v2.10.2
+git push origin v2.10.2
 ```
 
 GitHub Actions will build the `.mcpb` file and publish it to Releases.
