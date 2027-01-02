@@ -17,7 +17,7 @@ import { request as httpsRequest } from 'node:https';
 import { FALLBACK_TOOLS } from './fallback-tools.js';
 import { resolveApiKey, authHeaders } from './auth.js';
 
-const PROXY_VERSION = '2.10.1';
+const PROXY_VERSION = '2.10.2';
 const MCP_URL = 'https://dns-mcp.blackveilsecurity.com/mcp';
 const USER_AGENT = `bv-claude-dns-proxy/${PROXY_VERSION}`;
 

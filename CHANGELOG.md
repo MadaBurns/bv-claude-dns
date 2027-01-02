@@ -4,6 +4,19 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/), and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.10.2] - 2027-01-02
+
+### Added
+- The extension now passes on the scanner's label for each tool to Claude Desktop. Of the 83 tools, 71 only read. The other 12 start a job or change a watch, and one of them, `delete_brand_audit_watch`, deletes something.
+- If the key setting is still encrypted, or the saved key file is empty or cannot be read, one line in the log says so. The log never shows the key.
+
+### Fixed
+- If the server does not answer, the extension starts after about 8 seconds with its built-in tool list. Before, it could wait 30 seconds or longer.
+
+### Changed
+- The release workflow now runs the tests before it builds the extension, checks the finished package, and adds it to the release.
+- The README describes the saved key file `.bv-dns/api-key`. Outdated tool counts and descriptions in the documentation are corrected.
+
 ## [2.10.1] - 2027-01-01
 
 ### Changed
