@@ -14,13 +14,13 @@ import { homedir } from 'node:os';
  * encrypted blobs, and whitespace-only values are all treated as absent.
  * Falls back to a local `~/.bv-dns/api-key` file if env is unset.
  */
-export function resolveApiKey(env: NodeJS.ProcessEnv = process.env): string {
+export function resolveApiKey(env: NodeJS.ProcessEnv = process.env, home: string = homedir()): string {
 	const rawKey = (env.BV_API_KEY ?? '').trim();
 	if (rawKey && !rawKey.startsWith('${') && !rawKey.startsWith('__encrypted__')) {
 		return rawKey;
 	}
 	try {
-		return readFileSync(join(homedir(), '.bv-dns', 'api-key'), 'utf-8').trim();
+		return readFileSync(join(home, '.bv-dns', 'api-key'), 'utf-8').trim();
 	} catch {
 		return '';
 	}

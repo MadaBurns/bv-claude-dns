@@ -2,15 +2,22 @@ import { EventEmitter } from 'node:events';
 import { Readable } from 'node:stream';
 import { expect, it, vi } from 'vitest';
 
-const { request, handlers } = vi.hoisted(() => ({
+import pkg from '../package.json' with { type: 'json' };
+
+const { request, handlers, serverInfo } = vi.hoisted(() => ({
 	request: vi.fn(),
 	handlers: new Map<string, (args: object) => Promise<unknown>>(),
+	serverInfo: vi.fn(),
 }));
 
 vi.mock('node:https', () => ({ request }));
-vi.mock('../src/auth.js', () => ({ resolveApiKey: () => '', authHeaders: () => ({}) }));
+// Never look into the home folder of whoever runs the tests.
+vi.mock('node:os', async original => ({
+	...await original<typeof import('node:os')>(), homedir: () => '/nonexistent-test-home',
+}));
 vi.mock('@modelcontextprotocol/sdk/server/mcp.js', () => ({
 	McpServer: class {
+		constructor(info: object) { serverInfo(info); }
 		registerTool(name: string, config: object, handler: (args: object) => Promise<unknown>) {
 			handlers.set(name, handler);
 		}
@@ -19,20 +26,28 @@ vi.mock('@modelcontextprotocol/sdk/server/mcp.js', () => ({
 }));
 
 type Reply = { networkError?: Error; raw?: string; status?: number; body?: unknown; sid?: string; delay?: number };
+interface Sent {
+	url: string;
+	headers: Record<string, string>;
+	message: { method: string; params?: Record<string, unknown> };
+}
 const success = { result: { content: [{ type: 'text', text: 'started' }] } };
 
 async function fakeServer(call: (sid: string, attempt: number) => Reply,
-	init: (count: number) => Reply = count => ({ sid: String(count), body: { result: {} } })) {
+	init: (count: number) => Reply = count => ({ sid: String(count), body: { result: {} } }), apiKey = '') {
 	vi.resetModules();
+	vi.stubEnv('BV_API_KEY', apiKey);
 	handlers.clear();
-	const stats = { opens: 0, calls: [] as string[], initHeaders: [] as string[] };
-	request.mockImplementation((_url, { headers }, respond) => {
+	const stats = { opens: 0, calls: [] as string[], initHeaders: [] as string[], sent: [] as Sent[] };
+	request.mockImplementation((url, { headers }, respond) => {
 		const req = new EventEmitter();
 		const sid = headers['Mcp-Session-Id'];
 		let reply: Reply;
 		return Object.assign(req, {
 			write(data: string) {
-				switch (JSON.parse(data).method) {
+				const message = JSON.parse(data);
+				stats.sent.push({ url: String(url), headers, message });
+				switch (message.method) {
 					case 'initialize':
 						stats.initHeaders.push(sid);
 						reply = init(++stats.opens);
@@ -53,8 +68,31 @@ async function fakeServer(call: (sid: string, attempt: number) => Reply,
 		});
 	});
 	await import('../src/server.js');
-	return { stats, run: () => [...handlers.values()][0]({}) };
+	return { stats, run: (args = {}) => [...handlers.values()][0](args) };
 }
+
+it('sends the key, address, version and tool inputs the server expects', async () => {
+	const { stats, run } = await fakeServer(() => ({ body: success }), undefined, 'test-key');
+	const args = { domain: 'example.com', force_refresh: true };
+	await run(args);
+	expect(stats.sent.map(({ message }) => message.method))
+		.toEqual(['initialize', 'notifications/initialized', 'tools/list', 'tools/call']);
+	for (const { url, headers } of stats.sent) {
+		expect(url).toBe('https://dns-mcp.blackveilsecurity.com/mcp');
+		expect(headers.Authorization).toBe('Bearer test-key');
+		expect(headers['User-Agent']).toBe(`bv-claude-dns-proxy/${pkg.version}`);
+	}
+	expect(stats.sent[0].message.params).toMatchObject({ clientInfo: { version: pkg.version } });
+	expect(serverInfo).toHaveBeenLastCalledWith({ name: 'Blackveil DNS', version: pkg.version });
+	expect(stats.sent[3].message.params).toEqual({ name: 'job', arguments: args });
+});
+
+it('sends no Authorization header without a key', async () => {
+	const { stats, run } = await fakeServer(() => ({ body: success }));
+	await run();
+	expect(stats.sent).toHaveLength(4);
+	for (const { headers } of stats.sent) expect(headers).not.toHaveProperty('Authorization');
+});
 
 it('reopens a session forgotten after the first call', async () => {
 	let forgotten = false;
