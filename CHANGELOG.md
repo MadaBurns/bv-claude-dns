@@ -26,7 +26,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 ### Added
 - **18 new tools** — proxy now exposes all 51 tools matching bv-mcp parity: `check_subdomailing`, `batch_scan`, `compare_domains`, `map_supply_chain`, `analyze_drift`, `validate_fix`, `generate_rollout_plan`, `resolve_spf_chain`, `discover_subdomains`, `map_compliance`, `simulate_attack_paths`, `check_dbl`, `check_rbl`, `cymru_asn`, `rdap_lookup`, `check_nsec_walkability`, `check_dnssec_chain`, `check_fast_flux`
 - **Manifest expanded to 51 tools** — directory listing now shows the full tool set
-- **Privacy policy** — `privacy_policy` field added to manifest.json
+- **Privacy policy** — linked in the README
 - **Drift protection test** — Vitest test ensures manifest-to-runtime tool parity and version sync
 - **CHANGELOG.md** — this file
 
