@@ -28,3 +28,12 @@ it('tests before packing a release, and checks the finished package before publi
 	}
 	expect(steps[pack + 1]).toBe('npm run test:package -- *.mcpb');
 });
+
+it('lets only the release job write, and only what publishing needs', () => {
+	const release = workflow('mcpb.yml');
+	expect(release.slice(release.indexOf('\n  build-mcpb:\n')))
+		.toMatch(/^\n {2}build-mcpb:\n(?: {4}.*\n)*? {4}permissions:\n {6}contents: write.*\n {4}\S/);
+	expect(release.match(/permissions:/g)).toHaveLength(1);
+	expect(release.match(/: write/g)).toHaveLength(1);
+	expect(workflow('test.yml')).not.toContain(': write');
+});

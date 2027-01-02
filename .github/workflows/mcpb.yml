@@ -8,6 +8,8 @@ on:
 jobs:
   build-mcpb:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write # To add the files to the release.
     steps:
       - uses: actions/checkout@v7
 
