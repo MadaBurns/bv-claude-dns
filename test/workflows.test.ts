@@ -14,3 +14,17 @@ it('stops the release when the current tool list cannot be fetched', () => {
 	expect(steps).toContain('npm run sync:tools');
 	expect(steps.indexOf('npm run sync:tools')).toBeLessThan(steps.indexOf('npm run mcpb:pack'));
 });
+
+it('tests and type checks every pull request', () => {
+	expect(workflow('test.yml')).toMatch(/^on:\n(?: .*\n)* {2}pull_request:/m);
+	expect(commands('test.yml')).toEqual(['npm ci', 'npm run typecheck', 'npm test']);
+});
+
+it('tests before packing a release, and checks the finished package before publishing it', () => {
+	const steps = commands('mcpb.yml');
+	const pack = steps.indexOf('npm run mcpb:pack');
+	for (const check of ['npm run typecheck', 'npm test']) {
+		expect(steps.slice(0, pack)).toContain(check);
+	}
+	expect(steps[pack + 1]).toBe('npm run test:package -- *.mcpb');
+});

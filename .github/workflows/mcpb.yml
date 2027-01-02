@@ -17,9 +17,12 @@ jobs:
           cache: npm
 
       - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
       # Packing tolerates an unreachable scanner. A release must not.
       - run: npm run sync:tools
       - run: npm run mcpb:pack
+      - run: npm run test:package -- *.mcpb
 
       - uses: actions/upload-artifact@v7
         with:

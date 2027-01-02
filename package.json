@@ -21,6 +21,7 @@
 		"build": "tsup",
 		"dev": "node dist/server.js",
 		"test": "vitest run",
+		"test:package": "node test/packaged-tools.mjs",
 		"typecheck": "tsc --noEmit",
 		"sync:tools": "node scripts/sync-tools.mjs",
 		"mcpb:validate": "mcpb validate",

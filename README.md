@@ -99,6 +99,7 @@ npm test               # Run tests
 npm run typecheck      # TypeScript type check
 npm run mcpb:validate  # Validate manifest
 npm run mcpb:pack      # Build + pack .mcpb extension
+npm run test:package -- *.mcpb  # Check the packed extension
 ```
 
 ## How It Works
