@@ -4,8 +4,9 @@ import { expect, it, vi } from 'vitest';
 
 import pkg from '../package.json' with { type: 'json' };
 
-const { request, handlers, serverInfo } = vi.hoisted(() => ({
+const { request, handlers, configs, serverInfo } = vi.hoisted(() => ({
 	request: vi.fn(),
+	configs: new Map<string, object>(),
 	handlers: new Map<string, (args: object) => Promise<unknown>>(),
 	serverInfo: vi.fn(),
 }));
@@ -20,6 +21,7 @@ vi.mock('@modelcontextprotocol/sdk/server/mcp.js', () => ({
 		constructor(info: object) { serverInfo(info); }
 		registerTool(name: string, config: object, handler: (args: object) => Promise<unknown>) {
 			handlers.set(name, handler);
+			configs.set(name, config);
 		}
 		async connect() {}
 	},
@@ -34,10 +36,12 @@ interface Sent {
 const success = { result: { content: [{ type: 'text', text: 'started' }] } };
 
 async function fakeServer(call: (sid: string, attempt: number) => Reply,
-	init: (count: number) => Reply = count => ({ sid: String(count), body: { result: {} } }), apiKey = '') {
+	init: (count: number) => Reply = count => ({ sid: String(count), body: { result: {} } }),
+	{ apiKey = '', list = { body: { result: { tools: [{ name: 'job' }] } } } }: { apiKey?: string; list?: Reply } = {}) {
 	vi.resetModules();
 	vi.stubEnv('BV_API_KEY', apiKey);
 	handlers.clear();
+	configs.clear();
 	const stats = { opens: 0, calls: [] as string[], initHeaders: [] as string[], sent: [] as Sent[] };
 	request.mockImplementation((url, { headers }, respond) => {
 		const req = new EventEmitter();
@@ -53,7 +57,7 @@ async function fakeServer(call: (sid: string, attempt: number) => Reply,
 						reply = init(++stats.opens);
 						break;
 					case 'notifications/initialized': reply = { status: 202 }; break;
-					case 'tools/list': reply = { body: { result: { tools: [{ name: 'job' }] } } }; break;
+					case 'tools/list': reply = list; break;
 					case 'tools/call': reply = call(sid, stats.calls.push(sid)); break;
 					default: throw new Error('Unexpected method');
 				}
@@ -72,7 +76,7 @@ async function fakeServer(call: (sid: string, attempt: number) => Reply,
 }
 
 it('sends the key, address, version and tool inputs the server expects', async () => {
-	const { stats, run } = await fakeServer(() => ({ body: success }), undefined, 'test-key');
+	const { stats, run } = await fakeServer(() => ({ body: success }), undefined, { apiKey: 'test-key' });
 	const args = { domain: 'example.com', force_refresh: true };
 	await run(args);
 	expect(stats.sent.map(({ message }) => message.method))
@@ -92,6 +96,22 @@ it('sends no Authorization header without a key', async () => {
 	await run();
 	expect(stats.sent).toHaveLength(4);
 	for (const { headers } of stats.sent) expect(headers).not.toHaveProperty('Authorization');
+});
+
+it('passes on the labels of each tool exactly as the scanner sends them', async () => {
+	const annotations = { title: 'Delete', readOnlyHint: false, destructiveHint: true };
+	await fakeServer(() => ({ body: success }), undefined, {
+		list: { body: { result: { tools: [{ name: 'labelled', annotations }, { name: 'unlabelled' }] } } },
+	});
+	expect(configs.get('labelled')).toHaveProperty('annotations', annotations);
+	expect(configs.get('unlabelled')).toHaveProperty('annotations', undefined);
+});
+
+it('passes on the labels of the built-in list when the scanner is unreachable', async () => {
+	await fakeServer(() => ({ body: success }), undefined, { list: { networkError: new Error('offline') } });
+	expect(configs.get('delete_brand_audit_watch'))
+		.toMatchObject({ annotations: { readOnlyHint: false, destructiveHint: true } });
+	expect(configs.get('check_spf')).toMatchObject({ annotations: { readOnlyHint: true } });
 });
 
 it('reopens a session forgotten after the first call', async () => {

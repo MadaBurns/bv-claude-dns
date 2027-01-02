@@ -70,3 +70,18 @@ describe('manifest / fallback parity', () => {
     expect(Number(m![1])).toBe(manifest.tools.length);
   });
 });
+
+describe('submission guide', () => {
+  const guide = readFileSync(join(ROOT, 'docs/directory-submission-guide.html'), 'utf-8');
+  const count = (match: (labels: NonNullable<(typeof FALLBACK_TOOLS)[number]['annotations']>) => boolean) =>
+    FALLBACK_TOOLS.filter((t) => t.annotations && match(t.annotations)).length;
+
+  it('describes the tool labels as they are', () => {
+    expect(count(() => true)).toBe(FALLBACK_TOOLS.length);
+    expect(FALLBACK_TOOLS.filter((t) => t.annotations?.destructiveHint).map((t) => t.name))
+      .toEqual(['delete_brand_audit_watch']);
+    expect(guide).toContain(`All ${FALLBACK_TOOLS.length} tools are labelled.`);
+    expect(guide).toContain(`${count((l) => l.readOnlyHint === true)} are read-only`);
+    expect(guide).toContain(`The other ${count((l) => l.readOnlyHint === false)} `);
+  });
+});

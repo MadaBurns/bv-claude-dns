@@ -11,6 +11,7 @@
 
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
+import type { ToolAnnotations } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
 import { request as httpsRequest } from 'node:https';
 import { FALLBACK_TOOLS } from './fallback-tools.js';
@@ -214,6 +215,7 @@ interface RemoteToolDef {
 	name: string;
 	description?: string;
 	inputSchema?: JsonSchema;
+	annotations?: ToolAnnotations;
 }
 
 /**
@@ -249,7 +251,12 @@ const { tools, live } = await fetchToolCatalog();
 for (const tool of tools) {
 	server.registerTool(
 		tool.name,
-		{ description: tool.description ?? '', inputSchema: toolSchema(tool.inputSchema) },
+		{
+			description: tool.description ?? '',
+			inputSchema: toolSchema(tool.inputSchema),
+			// Claude uses these labels to decide whether to ask first.
+			annotations: tool.annotations,
+		},
 		async (args) => callRemoteTool(tool.name, args as Record<string, unknown>),
 	);
 }
