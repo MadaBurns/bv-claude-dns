@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it } from 'vitest';
@@ -17,10 +17,10 @@ beforeEach(() => {
 });
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
-function sync(tools: object[]) {
+function sync(tools?: object[]) {
 	return spawnSync(process.execPath, [
 		'--import', join(ROOT, 'test/fake-scanner.mjs'), join(dir, 'scripts/sync-tools.mjs'),
-	], { env: { HOME: dir, FAKE_TOOLS: JSON.stringify(tools) }, encoding: 'utf-8' });
+	], { env: { HOME: dir, FAKE_TOOLS: JSON.stringify(tools) ?? '' }, encoding: 'utf-8' });
 }
 
 it('keeps the labels of each tool exactly as the scanner sends them', () => {
@@ -37,4 +37,9 @@ it('keeps the labels of each tool exactly as the scanner sends them', () => {
 		{ name: 'labelled', description: 'a', inputSchema, annotations },
 		{ name: 'unlabelled', description: 'b', inputSchema },
 	]);
+});
+
+it('fails and writes nothing when the scanner is unreachable', () => {
+	expect(sync().status).toBe(1);
+	expect(existsSync(join(dir, 'src/fallback-tools.ts'))).toBe(false);
 });
